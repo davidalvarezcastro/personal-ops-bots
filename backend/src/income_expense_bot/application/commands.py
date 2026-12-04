@@ -15,6 +15,7 @@ class RecordExpenseCommand(Command):
     payee: str
     category: str
     currency: str = DEFAULT_CURRENCY
+    notes: str = ""
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class RecordIncomeCommand(Command):
     payee: str
     category: str
     currency: str = DEFAULT_CURRENCY
+    notes: str = ""
 
 
 @dataclass(frozen=True)

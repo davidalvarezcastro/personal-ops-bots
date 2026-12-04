@@ -20,6 +20,7 @@ async def test_record_expense_persists_without_totals() -> None:
     assert entry.amount_cents == 1250
     assert entry.currency == "EUR"
     assert entry.payee == "Mercadona"
+    assert entry.notes == ""
 
 
 async def test_record_income_persists() -> None:

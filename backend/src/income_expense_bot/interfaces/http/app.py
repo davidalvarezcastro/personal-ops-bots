@@ -171,6 +171,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                     payee=body.payee,
                     category=category,
                     currency=money.currency,
+                    notes=(body.notes or "").strip(),
                 )
             )
         else:
@@ -180,6 +181,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                     payee=body.payee,
                     category=category,
                     currency=money.currency,
+                    notes=(body.notes or "").strip(),
                 )
             )
         async with uow as unit:

@@ -29,7 +29,7 @@ When a client requests a balance over HTTP with no dates, one `YYYY-MM-DD` date,
 - **THEN** the system MUST NOT return totals and MUST respond that the date range is invalid
 
 ### Requirement: HTTP can list ledger entries newest first
-The system SHALL list stored expense and income entries over HTTP, newest occurrence first, excluding `transfer` rows. The client MAY pass a positive page size; when omitted the page size MUST be 8. Each item MUST include id, type, amount in minor units, currency ISO code, payee, category, payment method, and occurrence time.
+The system SHALL list stored expense and income entries over HTTP, newest occurrence first, excluding `transfer` rows. The client MAY pass a positive page size; when omitted the page size MUST be 8. Each item MUST include id, type, amount in minor units, currency ISO code, payee, notes, category, payment method, and occurrence time. Notes MUST be an empty string when the entry has none.
 
 #### Scenario: Default page
 - **GIVEN** twelve persisted expenses with distinct occurrence times
@@ -40,6 +40,11 @@ The system SHALL list stored expense and income entries over HTTP, newest occurr
 - **GIVEN** a stored `transfer` row and an expense
 - **WHEN** a client lists entries over HTTP
 - **THEN** the transfer is absent and the expense is present
+
+#### Scenario: Notes present on listed item
+- **GIVEN** a persisted expense with payee `Mercadillo Navidad` and notes `Panetone y Trenza`
+- **WHEN** a client lists entries over HTTP
+- **THEN** that item's payload includes notes `Panetone y Trenza`
 
 ### Requirement: HTTP continues an entry list with a cursor
 The system SHALL continue a list using an opaque cursor from the previous page, not a numeric offset. A request that sends that cursor MUST return older entries and MUST NOT repeat the previous page. When no older entries remain, the response MUST omit a next cursor.
@@ -55,7 +60,7 @@ The system SHALL continue a list using an opaque cursor from the previous page, 
 - **THEN** the response omits a next-page cursor
 
 ### Requirement: HTTP can record expense and income
-The system SHALL persist an expense or income over HTTP when the body includes type, a valid amount, a non-empty payee or source, and a category allowed for that type (or omit category to store `Uncategorized`). Amount parsing MUST match Telegram (comma or dot, fraction digits allowed for that currency). Currency MAY be an ISO code, catalog symbol, or listed alias (`RMB`, `JP¥`, `¥`); when omitted it MUST be `EUR`. Aliases MUST store the matching ISO code.
+The system SHALL persist an expense or income over HTTP when the body includes type, a valid amount, a non-empty payee or source, and a category allowed for that type (or omit category to store `Uncategorized`). Amount parsing MUST match Telegram (comma or dot, fraction digits allowed for that currency). Currency MAY be an ISO code, catalog symbol, or listed alias (`RMB`, `JP¥`, `¥`); when omitted it MUST be `EUR`. Aliases MUST store the matching ISO code. Optional `notes` MUST be stored as given after trim; when omitted or blank, stored notes MUST be empty.
 
 #### Scenario: Expense created
 - **WHEN** a client posts type `expense`, amount `12,50`, payee `Mercadona`, and category `Groceries`
@@ -72,6 +77,10 @@ The system SHALL persist an expense or income over HTTP when the body includes t
 #### Scenario: Missing payee rejected
 - **WHEN** a client posts type `expense` and amount `10` with an empty payee
 - **THEN** the system MUST NOT persist an entry and MUST notify that merchant is required
+
+#### Scenario: Expense created with notes
+- **WHEN** a client posts type `expense`, amount `45.8`, payee `Mercadillo Navidad`, category `Groceries`, and notes `Panetone y Trenza`
+- **THEN** the system stores payee `Mercadillo Navidad` and notes `Panetone y Trenza`
 
 ### Requirement: HTTP can change an entry category
 The system SHALL update a persisted entry's category over HTTP when the id exists and the new category is allowed for that entry's type. Other fields MAY be updated in the same request only when supplied; omitted fields MUST stay unchanged.

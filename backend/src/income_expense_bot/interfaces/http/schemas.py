@@ -37,6 +37,7 @@ class EntryOut(BaseModel):
     amount_cents: int
     currency: str
     payee: str
+    notes: str
     category: str
     payment_method: str
     occurred_at: datetime
@@ -53,6 +54,7 @@ class EntryCreate(BaseModel):
     payee: str
     category: str | None = None
     currency: str | None = None
+    notes: str | None = None
 
 
 class EntryPatch(BaseModel):
@@ -66,6 +68,7 @@ def entry_to_out(entry: LedgerEntry) -> EntryOut:
         amount_cents=entry.amount_cents,
         currency=entry.currency,
         payee=entry.payee,
+        notes=entry.notes,
         category=entry.category,
         payment_method=str(entry.payment_method),
         occurred_at=entry.occurred_at,

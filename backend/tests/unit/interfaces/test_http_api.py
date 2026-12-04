@@ -103,6 +103,7 @@ def test_post_expense_and_reject_empty_payee(tmp_path: Path) -> None:
         assert ok.json()["amount_cents"] == 1250
         assert ok.json()["currency"] == "EUR"
         assert ok.json()["payee"] == "Mercadona"
+        assert ok.json()["notes"] == ""
         assert ok.json()["category"] == "Groceries"
         bad = client.post(
             "/api/v1/entries",
@@ -206,4 +207,24 @@ def test_create_yen_and_yuan_symbol_currency(tmp_path: Path) -> None:
         assert yuan.status_code == 201
         assert yuan.json()["currency"] == "CNY"
         assert yuan.json()["amount_cents"] == 1250
+
+
+def test_create_and_list_notes(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        created = client.post(
+            "/api/v1/entries",
+            json={
+                "type": "expense",
+                "amount": "45.8",
+                "payee": "Mercadillo Navidad",
+                "category": "Groceries",
+                "notes": "Panetone y Trenza",
+            },
+        )
+        assert created.status_code == 201
+        assert created.json()["payee"] == "Mercadillo Navidad"
+        assert created.json()["notes"] == "Panetone y Trenza"
+        listed = client.get("/api/v1/entries").json()["items"]
+        assert listed[0]["notes"] == "Panetone y Trenza"
+        assert listed[0]["payee"] == "Mercadillo Navidad"
 

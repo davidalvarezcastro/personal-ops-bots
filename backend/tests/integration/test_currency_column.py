@@ -51,6 +51,7 @@ async def test_legacy_rows_read_as_eur(tmp_path: Path) -> None:
             entry = await unit.entries.get("legacy-1")
         assert entry is not None
         assert entry.currency == "EUR"
+        assert entry.notes == ""
         assert entry.amount_cents == 1000
     finally:
         await engine.dispose()

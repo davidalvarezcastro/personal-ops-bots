@@ -16,7 +16,19 @@ def test_record_expense_never_transfer() -> None:
     assert entry.type is not EntryType.TRANSFER
     assert entry.payment_method is PaymentMethod.CARD
     assert entry.currency == "EUR"
+    assert entry.notes == ""
     assert before <= entry.occurred_at <= after
+
+
+def test_record_expense_stores_notes() -> None:
+    entry = LedgerEntry.record_expense(
+        money=Money(cents=4580),
+        payee="Mercadillo Navidad",
+        category="Groceries",
+        notes="Panetone y Trenza",
+    )
+    assert entry.payee == "Mercadillo Navidad"
+    assert entry.notes == "Panetone y Trenza"
 
 
 def test_record_income_never_transfer() -> None:

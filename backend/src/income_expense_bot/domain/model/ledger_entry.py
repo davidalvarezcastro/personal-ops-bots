@@ -25,6 +25,7 @@ class LedgerEntry:
     payment_method: PaymentMethod = PaymentMethod.CARD
     occurred_at: datetime = field(default_factory=_utc_now)
     currency: str = DEFAULT_CURRENCY
+    notes: str = ""
 
     def __hash__(self) -> int:
         return hash(self.id)
@@ -41,6 +42,7 @@ class LedgerEntry:
         money: Money,
         payee: str,
         category: str,
+        notes: str = "",
         occurred_at: datetime | None = None,
     ) -> LedgerEntry:
         return cls._record(
@@ -48,6 +50,7 @@ class LedgerEntry:
             money=money,
             payee=payee,
             category=category,
+            notes=notes,
             occurred_at=occurred_at,
         )
 
@@ -58,6 +61,7 @@ class LedgerEntry:
         money: Money,
         payee: str,
         category: str,
+        notes: str = "",
         occurred_at: datetime | None = None,
     ) -> LedgerEntry:
         return cls._record(
@@ -65,6 +69,7 @@ class LedgerEntry:
             money=money,
             payee=payee,
             category=category,
+            notes=notes,
             occurred_at=occurred_at,
         )
 
@@ -76,6 +81,7 @@ class LedgerEntry:
         money: Money,
         payee: str,
         category: str,
+        notes: str,
         occurred_at: datetime | None,
     ) -> LedgerEntry:
         if entry_type is EntryType.TRANSFER:
@@ -90,6 +96,7 @@ class LedgerEntry:
             "category": category,
             "payment_method": PaymentMethod.CARD,
             "currency": money.currency,
+            "notes": notes.strip(),
         }
         if occurred_at is not None:
             kwargs["occurred_at"] = occurred_at

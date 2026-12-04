@@ -9,6 +9,7 @@ const emit = defineEmits<{ edit: []; remove: [] }>();
   <li class="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 shadow-sm">
     <div>
       <p class="font-medium">{{ entry.payee }}</p>
+      <p v-if="entry.notes" class="text-sm text-stone-600" data-testid="notes">{{ entry.notes }}</p>
       <p class="text-xs text-stone-500">{{ entry.category }} · {{ entry.type }}</p>
     </div>
     <div class="flex items-center gap-2">

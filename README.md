@@ -38,8 +38,8 @@ Logs go to **stdout** as structured events (ISO-8601 UTC timestamp, level, event
 ```
 /start
 /help
-/expense <amount> [<currency>] [<category>] <merchant...>
-/income  <amount> [<currency>] [<category>] <source...>
+/expense <amount> [<currency>] [<category>] <merchant...> [-- <notes...>]
+/income  <amount> [<currency>] [<category>] <source...> [-- <notes...>]
 /balance [<start_date>] [<end_date>]
 ```
 
@@ -53,6 +53,7 @@ Examples:
 /start
 /help
 /expense 12,50 Mercadona
+/expense 45.8 EUR Mercadillo Navidad -- Panetone y Trenza
 /expense 89,90 Shopping El Corte Ingles
 /expense 25,2 Groceries Mercadona
 /income 1800 Salary Company

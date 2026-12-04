@@ -62,6 +62,7 @@ ledger_entries_table = Table(
     Column("amount_cents", Integer, nullable=False),
     Column("currency", String(3), nullable=False, server_default="EUR"),
     Column("payee", String, nullable=False),
+    Column("notes", String, nullable=False, server_default=""),
     Column("category", String, nullable=False),
     Column("payment_method", EnumValue(PaymentMethod), nullable=False),
     Column("occurred_at", UtcDateTime(), nullable=False),

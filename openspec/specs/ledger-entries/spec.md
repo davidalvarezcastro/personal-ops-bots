@@ -7,7 +7,7 @@ Records personal expense and income movements in a single ledger so daily cashfl
 ## Requirements
 
 ### Requirement: Authorized operator can record an expense
-The system SHALL record an expense when an authorized operator submits `/expense <amount> [<currency>] [<category>] <merchant...>`. Currency, when present, MUST sit immediately after the amount. The merchant MUST be the remaining text after amount, optional currency, and optional category.
+The system SHALL record an expense when an authorized operator submits `/expense <amount> [<currency>] [<category>] <merchant...> [-- <notes...>]`. Currency, when present, MUST sit immediately after the amount. The merchant MUST be the remaining text after amount, optional currency, and optional category, and before an optional notes delimiter.
 
 #### Scenario: Expense with merchant only
 - **WHEN** an authorized operator submits `/expense 12,50 Mercadona`
@@ -22,7 +22,7 @@ The system SHALL record an expense when an authorized operator submits `/expense
 - **THEN** the system MUST NOT record an entry and MUST notify that merchant is required
 
 ### Requirement: Authorized operator can record income
-The system SHALL record income when an authorized operator submits `/income <amount> [<currency>] [<category>] <source...>`. Currency, when present, MUST sit immediately after the amount. The source MUST be the remaining text after amount, optional currency, and optional category.
+The system SHALL record income when an authorized operator submits `/income <amount> [<currency>] [<category>] <source...> [-- <notes...>]`. Currency, when present, MUST sit immediately after the amount. The source MUST be the remaining text after amount, optional currency, and optional category, and before an optional notes delimiter.
 
 #### Scenario: Income with source only
 - **WHEN** an authorized operator submits `/income 1800 Nomina`
@@ -90,7 +90,7 @@ EUR, USD, GBP, and CNY MUST use 0–2 fractional digits (one digit normalized to
 - **THEN** the system MUST NOT record an entry and MUST notify that the amount is invalid
 
 ### Requirement: Category is optional with longest catalog match
-The system SHALL treat category as optional. After the amount and optional currency, it MUST consume the longest case-insensitive prefix that matches a category allowed for that entry type. If none matches, category MUST be `Uncategorized` and the remaining text MUST be the merchant or source.
+The system SHALL treat category as optional. After the amount and optional currency, it MUST consume the longest case-insensitive prefix that matches a category allowed for that entry type. If none matches, category MUST be `Uncategorized`. Remaining text before an optional notes delimiter MUST be the merchant or source.
 
 #### Scenario: Known multi-word expense category
 - **WHEN** an authorized operator submits `/expense 15 Food & Drinks Cafe Central`
@@ -99,6 +99,29 @@ The system SHALL treat category as optional. After the amount and optional curre
 #### Scenario: Unknown token is merchant not category
 - **WHEN** an authorized operator submits `/expense 15 Mercadona`
 - **THEN** the system records category `Uncategorized` and merchant `Mercadona`
+
+### Requirement: Optional notes follow a delimiter
+After the merchant or source, the operator MAY supply notes by inserting a whitespace-separated `--` token. Text after the first such token MUST be stored as notes. When `--` is absent, notes MUST be empty and the remaining text MUST stay the merchant or source. Notes MUST NOT affect amount, currency, category, or balance totals.
+
+#### Scenario: Notes after merchant
+- **WHEN** an authorized operator submits `/expense 45.8 EUR Mercadillo Navidad -- Panetone y Trenza`
+- **THEN** the system records merchant `Mercadillo Navidad`, notes `Panetone y Trenza`, and 4580 EUR minor units
+
+#### Scenario: Notes with category
+- **WHEN** an authorized operator submits `/expense 45.8 EUR Groceries Mercadillo Navidad -- Panetone y Trenza`
+- **THEN** the system records category `Groceries`, merchant `Mercadillo Navidad`, and notes `Panetone y Trenza`
+
+#### Scenario: No delimiter keeps notes empty
+- **WHEN** an authorized operator submits `/expense 12,50 Mercadona`
+- **THEN** the stored notes are empty and the merchant is `Mercadona`
+
+#### Scenario: Delimiter without merchant rejected
+- **WHEN** an authorized operator submits `/expense 12,50 -- Panetone y Trenza`
+- **THEN** the system MUST NOT record an entry and MUST notify that merchant is required
+
+#### Scenario: Later delimiter stays in notes
+- **WHEN** an authorized operator submits `/expense 10 Shop -- foo -- bar`
+- **THEN** the merchant is `Shop` and notes are `foo -- bar`
 
 ### Requirement: Entry type owns its category catalog
 Expense categories MUST be Uncategorized, Food & Drinks, Groceries, Transport, Shopping, Entertainment, Health, Personal Care, Bills & Utilities, Subscriptions, Travel, and Education. Income categories MUST be Uncategorized, Salary, Bonus, Interest, Gifts, and Refunds. A name valid only on the other type MUST NOT be treated as a category.

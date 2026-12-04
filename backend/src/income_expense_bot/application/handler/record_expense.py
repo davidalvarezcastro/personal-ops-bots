@@ -11,6 +11,7 @@ class RecordExpenseHandler(BaseHandler):
                 money=Money(cents=command.amount_cents, currency=command.currency),
                 payee=command.payee,
                 category=command.category,
+                notes=command.notes,
             )
             await uow.entries.add(entry)
             await uow.commit()
