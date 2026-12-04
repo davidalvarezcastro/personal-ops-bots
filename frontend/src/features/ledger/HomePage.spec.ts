@@ -23,6 +23,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     amount_cents: 100,
     currency: "EUR",
     category: "Uncategorized",
+    notes: "",
     payment_method: "card",
     occurred_at: "2026-11-07T10:00:00+00:00",
     ...partial,
@@ -123,7 +124,42 @@ describe("HomePage", () => {
       type: "expense",
       amount: "12,50",
       payee: "Mercadona",
+      notes: "",
       category: "Groceries",
+      currency: "EUR",
+    });
+  });
+
+  it("saves and shows notes on a listed expense", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [
+        entry({
+          id: "1",
+          payee: "Mercadillo Navidad",
+          notes: "Panetone y Trenza",
+          category: "Groceries",
+          amount_cents: 4580,
+        }),
+      ],
+      next_cursor: null,
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="notes"]').text()).toContain("Panetone y Trenza");
+    await wrapper.get('[data-testid="add-expense"]').trigger("click");
+    await flushPromises();
+    const sheet = wrapper.getComponent(CaptureSheet);
+    await sheet.get('[data-testid="amount"]').setValue("45.8");
+    await sheet.get('[data-testid="payee"]').setValue("Mercadillo Navidad");
+    await sheet.get('[data-testid="notes"]').setValue("Panetone y Trenza");
+    await sheet.get("form").trigger("submit");
+    await flushPromises();
+    expect(api.createEntry).toHaveBeenCalledWith({
+      type: "expense",
+      amount: "45.8",
+      payee: "Mercadillo Navidad",
+      notes: "Panetone y Trenza",
+      category: "Uncategorized",
       currency: "EUR",
     });
   });

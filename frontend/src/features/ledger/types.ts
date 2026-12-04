@@ -37,6 +37,7 @@ export interface LedgerEntry {
   amount_cents: number;
   currency: string;
   payee: string;
+  notes: string;
   category: string;
   payment_method: string;
   occurred_at: string;

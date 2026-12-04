@@ -19,3 +19,4 @@ def test_readme_documents_commands_and_logging() -> None:
     assert "uv run pytest" in text
     assert "JP¥" in text
     assert "RMB" in text
+    assert "[-- <notes...>]" in text

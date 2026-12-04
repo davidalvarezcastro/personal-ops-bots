@@ -81,6 +81,7 @@ class TelegramDispatcher:
                         payee=command.payee,
                         category=command.category,
                         currency=command.currency,
+                        notes=command.notes,
                     )
                 )
             except MissingPayeeError:
@@ -104,6 +105,7 @@ class TelegramDispatcher:
                         payee=command.payee,
                         category=command.category,
                         currency=command.currency,
+                        notes=command.notes,
                     )
                 )
             except MissingPayeeError:

@@ -15,6 +15,7 @@ def test_expense_merchant_only() -> None:
     assert command.currency == "EUR"
     assert command.payee == "Mercadona"
     assert command.category == "Uncategorized"
+    assert command.notes == ""
 
 
 def test_expense_category_and_multi_word_merchant() -> None:
@@ -105,3 +106,30 @@ def test_expense_yuan_yen_sign_and_rmb() -> None:
 def test_unknown_iso_rejected() -> None:
     with pytest.raises(InvalidCurrencyError):
         parse_expense("/expense 10 INR Shop")
+
+
+def test_expense_notes_after_merchant() -> None:
+    command = parse_expense("/expense 45.8 EUR Mercadillo Navidad -- Panetone y Trenza")
+    assert command.amount_cents == 4580
+    assert command.currency == "EUR"
+    assert command.payee == "Mercadillo Navidad"
+    assert command.notes == "Panetone y Trenza"
+    assert command.category == "Uncategorized"
+
+
+def test_expense_notes_with_category() -> None:
+    command = parse_expense("/expense 45.8 EUR Groceries Mercadillo Navidad -- Panetone y Trenza")
+    assert command.category == "Groceries"
+    assert command.payee == "Mercadillo Navidad"
+    assert command.notes == "Panetone y Trenza"
+
+
+def test_expense_delimiter_without_merchant_rejected() -> None:
+    with pytest.raises(MissingPayeeError):
+        parse_expense("/expense 12,50 -- Panetone y Trenza")
+
+
+def test_later_delimiter_stays_in_notes() -> None:
+    command = parse_expense("/expense 10 Shop -- foo -- bar")
+    assert command.payee == "Shop"
+    assert command.notes == "foo -- bar"

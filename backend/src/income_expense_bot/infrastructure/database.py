@@ -35,12 +35,22 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
     )
 
 
-def _ensure_currency_column(sync_connection: Connection) -> None:
+def _column_names(sync_connection: Connection) -> set[str]:
     rows = sync_connection.execute(text("PRAGMA table_info(ledger_entries)")).fetchall()
-    names = {row[1] for row in rows}
-    if "currency" not in names:
+    return {row[1] for row in rows}
+
+
+def _ensure_currency_column(sync_connection: Connection) -> None:
+    if "currency" not in _column_names(sync_connection):
         sync_connection.execute(
             text("ALTER TABLE ledger_entries ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT 'EUR'")
+        )
+
+
+def _ensure_notes_column(sync_connection: Connection) -> None:
+    if "notes" not in _column_names(sync_connection):
+        sync_connection.execute(
+            text("ALTER TABLE ledger_entries ADD COLUMN notes VARCHAR NOT NULL DEFAULT ''")
         )
 
 
@@ -49,3 +59,4 @@ async def create_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
         await connection.run_sync(_ensure_currency_column)
+        await connection.run_sync(_ensure_notes_column)

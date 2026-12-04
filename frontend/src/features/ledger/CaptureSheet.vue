@@ -10,11 +10,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   close: [];
-  save: [payload: { amount: string; payee: string; category: string; currency: string }];
+  save: [payload: { amount: string; payee: string; notes: string; category: string; currency: string }];
 }>();
 
 const amount = ref("");
 const payee = ref("");
+const notes = ref("");
 const category = ref("Uncategorized");
 const currency = ref("EUR");
 const title = computed(() => (props.entryType === "expense" ? "Expense" : "Income"));
@@ -25,6 +26,7 @@ watch(
     if (open) {
       amount.value = "";
       payee.value = "";
+      notes.value = "";
       category.value = "Uncategorized";
       currency.value = "EUR";
     }
@@ -35,6 +37,7 @@ function submit() {
   emit("save", {
     amount: amount.value,
     payee: payee.value,
+    notes: notes.value,
     category: category.value,
     currency: currency.value,
   });
@@ -55,6 +58,9 @@ function submit() {
       </label>
       <label class="mt-3 block text-sm">{{ entryType === "expense" ? "Merchant" : "Source" }}
         <input v-model="payee" class="mt-1 w-full rounded border px-2 py-1" data-testid="payee" required />
+      </label>
+      <label class="mt-3 block text-sm">Notes
+        <input v-model="notes" class="mt-1 w-full rounded border px-2 py-1" data-testid="notes" />
       </label>
       <label class="mt-3 block text-sm">Category
         <select v-model="category" class="mt-1 w-full rounded border px-2 py-1" data-testid="category">

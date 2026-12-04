@@ -20,7 +20,14 @@ def _body_tokens(text: str) -> list[str]:
     return parts
 
 
-def _parse_record(text: str, entry_type: EntryType) -> tuple[Money, str, str]:
+def _split_notes(tokens: list[str]) -> tuple[list[str], str]:
+    if "--" not in tokens:
+        return tokens, ""
+    index = tokens.index("--")
+    return tokens[:index], " ".join(tokens[index + 1 :]).strip()
+
+
+def _parse_record(text: str, entry_type: EntryType) -> tuple[Money, str, str, str]:
     tokens = _body_tokens(text)
     if not tokens:
         raise InvalidAmountError("amount is required")
@@ -38,12 +45,13 @@ def _parse_record(text: str, entry_type: EntryType) -> tuple[Money, str, str]:
     else:
         currency = DEFAULT_CURRENCY
     money = Money.parse(amount_text, currency=currency)
-    category, payee = split_category_and_payee(entry_type, " ".join(rest))
-    return money, category, payee
+    remainder, notes = _split_notes(rest)
+    category, payee = split_category_and_payee(entry_type, " ".join(remainder))
+    return money, category, payee, notes
 
 
 def parse_expense(text: str) -> RecordExpenseCommand:
-    money, category, payee = _parse_record(text, EntryType.EXPENSE)
+    money, category, payee, notes = _parse_record(text, EntryType.EXPENSE)
     if not payee:
         raise MissingPayeeError("merchant is required")
     return RecordExpenseCommand(
@@ -51,11 +59,12 @@ def parse_expense(text: str) -> RecordExpenseCommand:
         payee=payee,
         category=category,
         currency=money.currency,
+        notes=notes,
     )
 
 
 def parse_income(text: str) -> RecordIncomeCommand:
-    money, category, payee = _parse_record(text, EntryType.INCOME)
+    money, category, payee, notes = _parse_record(text, EntryType.INCOME)
     if not payee:
         raise MissingPayeeError("source is required")
     return RecordIncomeCommand(
@@ -63,6 +72,7 @@ def parse_income(text: str) -> RecordIncomeCommand:
         payee=payee,
         category=category,
         currency=money.currency,
+        notes=notes,
     )
 
 

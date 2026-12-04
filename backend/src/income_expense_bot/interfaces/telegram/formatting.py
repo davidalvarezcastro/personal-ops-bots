@@ -18,8 +18,13 @@ def format_record_confirmation(
     payee: str,
     category: str,
     currency: str = "EUR",
+    notes: str = "",
 ) -> str:
-    return f"{kind} recorded: {format_cents(amount_cents, currency)} at {payee} ({category})"
+    line = f"{kind} recorded: {format_cents(amount_cents, currency)} at {payee} ({category})"
+    cleaned = notes.strip()
+    if cleaned:
+        return f"{line} — {cleaned}"
+    return line
 
 
 def format_balance(result: BalanceResult) -> str:

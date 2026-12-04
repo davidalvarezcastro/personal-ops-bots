@@ -39,6 +39,7 @@ def test_start_and_help_copy_lists_commands() -> None:
     assert "JP¥" in HELP_REPLY
     assert "RMB" in HELP_REPLY
     assert "<merchant" in HELP_REPLY or "<merchant...>" in HELP_REPLY
+    assert "[-- <notes...>]" in HELP_REPLY
 
 
 async def test_authorized_start_and_help() -> None:

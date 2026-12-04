@@ -57,11 +57,12 @@ function invalidate() {
 }
 
 const saveMutation = useMutation({
-  mutationFn: (payload: { amount: string; payee: string; category: string; currency: string }) =>
+  mutationFn: (payload: { amount: string; payee: string; notes: string; category: string; currency: string }) =>
     createEntry({
       type: captureType.value ?? "expense",
       amount: payload.amount,
       payee: payload.payee,
+      notes: payload.notes,
       category: payload.category,
       currency: payload.currency,
     }),
