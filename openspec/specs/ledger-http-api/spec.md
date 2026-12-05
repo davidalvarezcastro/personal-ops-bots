@@ -29,7 +29,7 @@ When a client requests a balance over HTTP with no dates, one `YYYY-MM-DD` date,
 - **THEN** the system MUST NOT return totals and MUST respond that the date range is invalid
 
 ### Requirement: HTTP can list ledger entries newest first
-The system SHALL list stored expense and income entries over HTTP, newest occurrence first, excluding `transfer` rows. The client MAY pass a positive page size; when omitted the page size MUST be 8. Each item MUST include id, type, amount in minor units, currency ISO code, payee, notes, category, payment method, and occurrence time. Notes MUST be an empty string when the entry has none. When the client sends `start` and `end` as `YYYY-MM-DD`, the list MUST use the same period rules as HTTP balance (`Europe/Madrid`, inclusive dates) and MUST include only entries whose occurrence falls in that period. When those dates are omitted, the list MUST remain unbounded in time.
+The system SHALL list stored expense and income entries over HTTP, newest occurrence first, excluding `transfer` rows. The client MAY pass a positive page size; when omitted the page size MUST be 8. Each item MUST include id, type, amount in minor units, currency ISO code, payee, notes, category, payment method, occurrence time, and last-update time. Notes MUST be an empty string when the entry has none. When the client sends `start` and `end` as `YYYY-MM-DD`, the list MUST use the same period rules as HTTP balance (`Europe/Madrid`, inclusive dates) and MUST include only entries whose occurrence falls in that period. When those dates are omitted, the list MUST remain unbounded in time.
 
 #### Scenario: Default page
 - **GIVEN** twelve persisted expenses with distinct occurrence times
@@ -54,6 +54,11 @@ The system SHALL list stored expense and income entries over HTTP, newest occurr
 #### Scenario: Invalid list range
 - **WHEN** a client lists entries with start after end
 - **THEN** the system MUST NOT return items and MUST respond that the date range is invalid
+
+#### Scenario: Period uses occurrence not last update
+- **GIVEN** an expense that occurred on 2026-10-15 and whose last update is 2026-12-05
+- **WHEN** a client lists entries with start `2026-10-01` and end `2026-10-31`
+- **THEN** that expense is present
 
 ### Requirement: HTTP continues an entry list with a cursor
 The system SHALL continue a list using an opaque cursor from the previous page, not a numeric offset. A request that sends that cursor MUST return older entries and MUST NOT repeat the previous page. When no older entries remain, the response MUST omit a next cursor. When the first page used a date period, the continuation MUST use the same period and MUST NOT return entries outside it.
@@ -97,7 +102,7 @@ The system SHALL persist an expense or income over HTTP when the body includes t
 - **THEN** the system stores payee `Mercadillo Navidad` and notes `Panetone y Trenza`
 
 ### Requirement: HTTP can change an entry category
-The system SHALL update a persisted entry's category over HTTP when the id exists and the new category is allowed for that entry's type. Other fields MAY be updated in the same request only when supplied; omitted fields MUST stay unchanged.
+The system SHALL update a persisted entry's category, payee, and notes over HTTP when the id exists. Category, when supplied, MUST be allowed for that entry's type. Payee, when supplied, MUST be non-empty after trim. Notes, when supplied, MUST be stored after trim (blank becomes empty). Omitted fields MUST stay unchanged. Occurrence time MUST NOT change. Last-update time MUST become the time of a successful patch.
 
 #### Scenario: Recategorize uncategorized expense
 - **GIVEN** an expense id whose category is `Uncategorized`
@@ -107,6 +112,11 @@ The system SHALL update a persisted entry's category over HTTP when the id exist
 #### Scenario: Unknown id
 - **WHEN** a client updates a ledger id that does not exist
 - **THEN** the system MUST NOT create an entry and MUST notify that the entry was not found
+
+#### Scenario: Patch payee and notes keeps occurrence
+- **GIVEN** an expense that occurred in October 2026
+- **WHEN** a client sets payee to `Mercadillo Navidad` and notes to `Panetone y Trenza` over HTTP in December 2026
+- **THEN** payee and notes are stored as given, occurrence remains October 2026, and last-update time is in December 2026
 
 ### Requirement: HTTP can delete an entry
 The system SHALL remove a persisted expense or income over HTTP when the id exists. After deletion the entry MUST NOT appear in lists or balance totals.
