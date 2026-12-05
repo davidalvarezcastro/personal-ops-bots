@@ -48,10 +48,7 @@ const emptyBalance: Balance = {
 async function mountHome() {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [
-      { path: "/", component: HomePage },
-      { path: "/entries", component: { template: "<div />" } },
-    ],
+    routes: [{ path: "/", component: HomePage }],
   });
   await router.push("/");
   await router.isReady();
@@ -107,6 +104,38 @@ describe("HomePage", () => {
     expect(labels.filter((text) => text.includes("A 0"))).toHaveLength(1);
     expect(labels.some((text) => text.includes("B 0"))).toBe(true);
     expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(12);
+    expect(wrapper.find('a[href="/entries"]').exists()).toBe(false);
+    const edits = wrapper.findAll('[data-testid="edit"]');
+    await edits[edits.length - 1].trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="edit-sheet"]').exists()).toBe(true);
+  });
+
+  it("uses a light page, pointer cursors, and FAB clearance", async () => {
+    const wrapper = await mountHome();
+    await flushPromises();
+    const home = wrapper.get('[data-testid="home"]');
+    expect(home.classes()).toContain("bg-white");
+    expect(home.classes()).toContain("text-black");
+    expect(home.classes()).toContain("pb-28");
+    expect(wrapper.get('[data-testid="add-expense"]').classes()).toContain("cursor-pointer");
+    expect(wrapper.get('[data-testid="add-expense"]').classes()).toContain("bg-black");
+    expect(wrapper.get('[data-testid="add-income"]').classes()).toContain("cursor-pointer");
+    expect(wrapper.get('[data-testid="add-income"]').classes()).not.toContain("bg-emerald-600");
+    const fabBar = wrapper.get('[data-testid="add-expense"]').element.parentElement;
+    expect(fabBar?.className).toContain("bottom-4");
+    expect(fabBar?.className).toContain("left-1/2");
+  });
+
+  it("uses a pointer cursor on edit", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [entry({ id: "1", payee: "Shop" })],
+      next_cursor: null,
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="edit"]').classes()).toContain("cursor-pointer");
+    expect(wrapper.get('[data-testid="delete"]').classes()).toContain("cursor-pointer");
   });
 
   it("saves a grocery expense from the capture sheet", async () => {

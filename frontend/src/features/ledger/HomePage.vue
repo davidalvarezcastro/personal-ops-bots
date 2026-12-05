@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
 
 import { createEntry, deleteEntry, fetchBalance, fetchCategories, fetchEntries, patchEntry } from "./api";
 import CaptureSheet from "./CaptureSheet.vue";
@@ -90,18 +89,15 @@ const deleteMutation = useMutation({
 </script>
 
 <template>
-  <div class="mx-auto max-w-md space-y-4 p-4">
+  <div class="mx-auto max-w-md space-y-8 bg-white px-4 pb-28 pt-6 text-black" data-testid="home">
     <MonthSummary
       v-if="balance"
       :balance="balance"
     />
-    <p v-else-if="isBalancePending">Loading…</p>
+    <p v-else-if="isBalancePending" class="text-sm uppercase tracking-widest">Loading</p>
     <section>
-      <div class="mb-2 flex items-center justify-between">
-        <h2 class="font-semibold">Recent</h2>
-        <RouterLink class="text-sm underline" to="/entries">See more</RouterLink>
-      </div>
-      <ul class="space-y-2" data-testid="recent-list">
+      <h2 class="mb-4 text-xs font-medium uppercase tracking-[0.2em]">Recent</h2>
+      <ul class="divide-y divide-black/10" data-testid="recent-list">
         <EntryRow
           v-for="entry in rows"
           :key="entry.id"
@@ -113,7 +109,7 @@ const deleteMutation = useMutation({
       <button
         v-if="nextCursor"
         type="button"
-        class="mt-3 w-full rounded border py-2"
+        class="mt-6 w-full cursor-pointer border border-black py-3 text-xs uppercase tracking-[0.2em]"
         data-testid="see-more"
         @click="loadMore"
       >
@@ -123,7 +119,7 @@ const deleteMutation = useMutation({
     <div class="fixed bottom-4 left-1/2 flex -translate-x-1/2 gap-6">
       <button
         type="button"
-        class="h-14 w-14 rounded-full bg-rose-600 text-2xl text-white"
+        class="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-black text-2xl text-white"
         data-testid="add-expense"
         @click="captureType = 'expense'"
       >
@@ -131,7 +127,7 @@ const deleteMutation = useMutation({
       </button>
       <button
         type="button"
-        class="h-14 w-14 rounded-full bg-emerald-600 text-2xl text-white"
+        class="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-black bg-white text-2xl text-black"
         data-testid="add-income"
         @click="captureType = 'income'"
       >
@@ -152,13 +148,13 @@ const deleteMutation = useMutation({
       @save="editMutation.mutate"
     />
     <div v-if="pendingDelete" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40" data-testid="confirm-delete">
-      <div class="rounded-xl bg-white p-4">
-        <p>Delete {{ pendingDelete.payee }}?</p>
-        <div class="mt-3 flex gap-2">
-          <button type="button" class="rounded border px-3 py-1" @click="pendingDelete = null">Cancel</button>
+      <div class="w-full max-w-sm border border-black bg-white p-6">
+        <p class="text-sm">Delete {{ pendingDelete.payee }}?</p>
+        <div class="mt-6 flex gap-3">
+          <button type="button" class="flex-1 cursor-pointer border border-black py-2 text-xs uppercase tracking-widest" @click="pendingDelete = null">Cancel</button>
           <button
             type="button"
-            class="rounded bg-rose-600 px-3 py-1 text-white"
+            class="flex-1 cursor-pointer bg-black py-2 text-xs uppercase tracking-widest text-white"
             data-testid="confirm-delete-yes"
             @click="deleteMutation.mutate(pendingDelete.id)"
           >

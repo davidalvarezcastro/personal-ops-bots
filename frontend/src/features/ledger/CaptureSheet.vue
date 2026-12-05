@@ -46,30 +46,30 @@ function submit() {
 
 <template>
   <div v-if="open" class="fixed inset-0 z-10 flex items-end bg-black/40" data-testid="capture-sheet">
-    <form class="w-full rounded-t-3xl bg-white p-4" @submit.prevent="submit">
-      <h2 class="text-lg font-semibold">{{ title }}</h2>
-      <label class="mt-3 block text-sm">Amount
-        <input v-model="amount" class="mt-1 w-full rounded border px-2 py-1" data-testid="amount" required />
+    <form class="w-full border-t border-black bg-white p-6" @submit.prevent="submit">
+      <h2 class="text-xs font-medium uppercase tracking-[0.25em]">{{ title }}</h2>
+      <label class="mt-5 block text-xs uppercase tracking-widest">Amount
+        <input v-model="amount" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="amount" required />
       </label>
-      <label class="mt-3 block text-sm">Currency
-        <select v-model="currency" class="mt-1 w-full rounded border px-2 py-1" data-testid="currency">
+      <label class="mt-5 block text-xs uppercase tracking-widest">Currency
+        <select v-model="currency" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="currency">
           <option v-for="code in CURRENCIES" :key="code" :value="code">{{ code }}</option>
         </select>
       </label>
-      <label class="mt-3 block text-sm">{{ entryType === "expense" ? "Merchant" : "Source" }}
-        <input v-model="payee" class="mt-1 w-full rounded border px-2 py-1" data-testid="payee" required />
+      <label class="mt-5 block text-xs uppercase tracking-widest">{{ entryType === "expense" ? "Merchant" : "Source" }}
+        <input v-model="payee" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="payee" required />
       </label>
-      <label class="mt-3 block text-sm">Notes
-        <input v-model="notes" class="mt-1 w-full rounded border px-2 py-1" data-testid="notes" />
+      <label class="mt-5 block text-xs uppercase tracking-widest">Notes
+        <input v-model="notes" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="notes" />
       </label>
-      <label class="mt-3 block text-sm">Category
-        <select v-model="category" class="mt-1 w-full rounded border px-2 py-1" data-testid="category">
+      <label class="mt-5 block text-xs uppercase tracking-widest">Category
+        <select v-model="category" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="category">
           <option v-for="name in categories" :key="name" :value="name">{{ name }}</option>
         </select>
       </label>
-      <div class="mt-4 flex gap-2">
-        <button type="button" class="flex-1 rounded border py-2" @click="emit('close')">Cancel</button>
-        <button type="submit" class="flex-1 rounded bg-stone-900 py-2 text-white" data-testid="save">Save</button>
+      <div class="mt-8 flex gap-3">
+        <button type="button" class="flex-1 cursor-pointer border border-black py-3 text-xs uppercase tracking-widest" @click="emit('close')">Cancel</button>
+        <button type="submit" class="flex-1 cursor-pointer bg-black py-3 text-xs uppercase tracking-widest text-white" data-testid="save">Save</button>
       </div>
     </form>
   </div>

@@ -9,4 +9,11 @@ describe("router", () => {
     expect(names).not.toContain("login");
     expect(paths).not.toContain("/login");
   });
+
+  it("has no separate entries list route", () => {
+    const names = router.getRoutes().map((route) => route.name);
+    const paths = router.getRoutes().map((route) => route.path);
+    expect(names).not.toContain("entries");
+    expect(paths).not.toContain("/entries");
+  });
 });
