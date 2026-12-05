@@ -1,6 +1,6 @@
 import { VueQueryPlugin, QueryClient } from "@tanstack/vue-query";
 import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
@@ -11,6 +11,7 @@ import type { Balance, LedgerEntry } from "./types";
 vi.mock("./api", () => ({
   fetchBalance: vi.fn(),
   fetchEntries: vi.fn(),
+  fetchEntryMonths: vi.fn(),
   fetchCategories: vi.fn(),
   createEntry: vi.fn(),
   patchEntry: vi.fn(),
@@ -31,8 +32,8 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
 }
 
 const emptyBalance: Balance = {
-  start: "2026-11-01",
-  end: "2026-11-30",
+  start: "2026-12-01",
+  end: "2026-12-31",
   currencies: [
     {
       currency: "EUR",
@@ -62,22 +63,27 @@ async function mountHome() {
 
 describe("HomePage", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-12-05T12:00:00Z") });
     vi.mocked(api.fetchBalance).mockResolvedValue(emptyBalance);
     vi.mocked(api.fetchEntries).mockResolvedValue({ items: [], next_cursor: null });
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: [] });
     vi.mocked(api.fetchCategories).mockResolvedValue({ type: "expense", categories: ["Uncategorized", "Groceries", "Transport"] });
     vi.mocked(api.createEntry).mockResolvedValue(entry({ id: "new", payee: "Mercadona", category: "Groceries", amount_cents: 1250 }));
     vi.mocked(api.patchEntry).mockResolvedValue(entry({ id: "1", payee: "Shop", category: "Transport" }));
     vi.mocked(api.deleteEntry).mockResolvedValue(undefined);
   });
 
-  it("shows November zeros when empty", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows no data when the month is empty", async () => {
     const wrapper = await mountHome();
     await flushPromises();
-    expect(wrapper.text()).toContain("November 2026");
-    expect(wrapper.get('[data-testid="net"]').text()).toContain("0,00");
-    expect(wrapper.get('[data-testid="income"]').text()).toContain("0,00");
-    expect(wrapper.get('[data-testid="expense"]').text()).toContain("0,00");
-    expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(0);
+    expect(wrapper.text()).toContain("December 2026");
+    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No hay datos");
+    expect(wrapper.find('[data-testid="net"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="recent-list"]').exists()).toBe(false);
   });
 
   it("lists eight recent rows", async () => {
@@ -88,6 +94,132 @@ describe("HomePage", () => {
     const wrapper = await mountHome();
     await flushPromises();
     expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(8);
+  });
+
+  it("does not list November rows on December home", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-11"] });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-12-01") {
+        return { items: [entry({ id: "d", payee: "Dec Shop" })], next_cursor: null };
+      }
+      return { items: [entry({ id: "n", payee: "Nov Shop" })], next_cursor: null };
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.text()).toContain("Dec Shop");
+    expect(wrapper.text()).not.toContain("Nov Shop");
+  });
+
+  it("enables previous only when November also has data", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-11"] });
+    vi.mocked(api.fetchBalance).mockImplementation(async (start) => {
+      if (start === "2026-11-01") {
+        return { ...emptyBalance, start: "2026-11-01", end: "2026-11-30" };
+      }
+      return emptyBalance;
+    });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-11-01") {
+        return { items: [entry({ id: "n", payee: "Nov Shop" })], next_cursor: null };
+      }
+      return { items: [entry({ id: "d", payee: "Dec Shop" })], next_cursor: null };
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="prev-month"]').attributes("disabled")).toBeUndefined();
+    expect(wrapper.get('[data-testid="next-month"]').attributes("disabled")).toBeDefined();
+    await wrapper.get('[data-testid="prev-month"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("November 2026");
+    expect(wrapper.get('[data-testid="prev-month"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.get('[data-testid="next-month"]').attributes("disabled")).toBeUndefined();
+  });
+
+  it("shows no data after picking an empty November", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12"] });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-11-01") {
+        return { items: [], next_cursor: null };
+      }
+      return { items: [entry({ id: "d", payee: "Dec Shop" })], next_cursor: null };
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="prev-month"]').classes()).not.toContain("cursor-pointer");
+    const picker = wrapper.get('[data-testid="month-picker"]');
+    await picker.setValue("2026-11");
+    await picker.trigger("change");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No hay datos");
+  });
+
+  it("picking October changes the visible period", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-10"] });
+    vi.mocked(api.fetchBalance).mockImplementation(async (start) => {
+      if (start === "2026-10-01") {
+        return { ...emptyBalance, start: "2026-10-01", end: "2026-10-31" };
+      }
+      return emptyBalance;
+    });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-10-01") {
+        return { items: [entry({ id: "o", payee: "Oct Shop" })], next_cursor: null };
+      }
+      return { items: [entry({ id: "d", payee: "Dec Shop" })], next_cursor: null };
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    const picker = wrapper.get('[data-testid="month-picker"]');
+    await picker.setValue("2026-10");
+    await picker.trigger("change");
+    await flushPromises();
+    expect(wrapper.text()).toContain("October 2026");
+    expect(wrapper.text()).toContain("Oct Shop");
+  });
+
+  it("returns to the current month after create from October", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-10"] });
+    vi.mocked(api.fetchBalance).mockImplementation(async (start) => {
+      if (start === "2026-10-01") {
+        return { ...emptyBalance, start: "2026-10-01", end: "2026-10-31" };
+      }
+      return {
+        ...emptyBalance,
+        currencies: [
+          {
+            ...emptyBalance.currencies[0],
+            expense_cents: 1250,
+            net_cents: -1250,
+            expense_by_category: [{ category: "Groceries", amount_cents: 1250 }],
+          },
+        ],
+      };
+    });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-10-01") {
+        return { items: [entry({ id: "o", payee: "Oct Shop" })], next_cursor: null };
+      }
+      return {
+        items: [entry({ id: "new", payee: "Mercadona", category: "Groceries", amount_cents: 1250 })],
+        next_cursor: null,
+      };
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    const picker = wrapper.get('[data-testid="month-picker"]');
+    await picker.setValue("2026-10");
+    await picker.trigger("change");
+    await flushPromises();
+    await wrapper.get('[data-testid="add-expense"]').trigger("click");
+    await flushPromises();
+    const sheet = wrapper.getComponent(CaptureSheet);
+    await sheet.get('[data-testid="amount"]').setValue("12,50");
+    await sheet.get('[data-testid="payee"]').setValue("Mercadona");
+    await sheet.get('[data-testid="category"]').setValue("Groceries");
+    await sheet.get("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("December 2026");
+    expect(wrapper.text()).toContain("Mercadona");
   });
 
   it("loads older rows via next_cursor without duplicating the first eight", async () => {
@@ -198,6 +330,10 @@ describe("HomePage", () => {
   });
 
   it("shows EUR and USD month totals separately", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [entry({ id: "1", payee: "Shop" })],
+      next_cursor: null,
+    });
     vi.mocked(api.fetchBalance).mockResolvedValue({
       start: "2026-11-01",
       end: "2026-11-30",

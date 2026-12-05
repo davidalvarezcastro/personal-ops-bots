@@ -26,7 +26,12 @@ class AbstractLedgerEntryRepository(ABC):
         *,
         limit: int,
         after: tuple[datetime, str] | None = None,
+        occurred_from: datetime | None = None,
+        occurred_before: datetime | None = None,
     ) -> list[LedgerEntry]: ...
+
+    @abstractmethod
+    async def list_occurrence_times(self) -> list[datetime]: ...
 
     @abstractmethod
     async def remove(self, entry: LedgerEntry) -> None: ...

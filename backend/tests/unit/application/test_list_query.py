@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from tests.unit.application.fakes import InMemoryLedgerEntryRepository
 
-from income_expense_bot.application.query.entries import LedgerEntryListQueryService
+from income_expense_bot.application.query.entries import LedgerEntryListQueryService, OccupiedMonthsQueryService
+from income_expense_bot.application.query.period import DatePeriod
 from income_expense_bot.domain.model.entry_type import EntryType, PaymentMethod
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 from income_expense_bot.domain.model.money import Money
@@ -73,3 +75,36 @@ async def test_transfers_omitted() -> None:
     page = await LedgerEntryListQueryService(repo).get()
     assert [item.payee for item in page.items] == ["Shop 1"]
     assert page.next_cursor is None
+
+
+async def test_period_omits_other_months() -> None:
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(_expense(1, occurred_at=datetime(2026, 11, 15, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
+    await repo.add(_expense(2, occurred_at=datetime(2026, 12, 2, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
+    page = await LedgerEntryListQueryService(repo).get(period=DatePeriod(start=datetime(2026, 11, 1).date(), end=datetime(2026, 11, 30).date()))
+    assert [item.payee for item in page.items] == ["Shop 1"]
+
+
+async def test_omitted_period_is_all_time() -> None:
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(_expense(1, occurred_at=datetime(2026, 11, 15, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
+    await repo.add(_expense(2, occurred_at=datetime(2026, 12, 2, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
+    page = await LedgerEntryListQueryService(repo).get()
+    assert {item.payee for item in page.items} == {"Shop 1", "Shop 2"}
+
+
+async def test_occupied_months_skip_empty_and_transfers() -> None:
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(_expense(1, occurred_at=datetime(2026, 10, 5, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
+    await repo.add(_expense(2, occurred_at=datetime(2026, 12, 5, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
+    transfer = LedgerEntry(
+        type=EntryType.TRANSFER,
+        amount_cents=1,
+        payee="X",
+        category="Uncategorized",
+        payment_method=PaymentMethod.CARD,
+        occurred_at=datetime(2026, 11, 5, 12, tzinfo=ZoneInfo("Europe/Madrid")),
+    )
+    await repo.add(transfer)
+    months = await OccupiedMonthsQueryService(repo).get()
+    assert months == ("2026-12", "2026-10")

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
+from income_expense_bot.application.query.period import DatePeriod, MADRID
 from income_expense_bot.domain.exception.ledger import InvalidCursorError
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 from income_expense_bot.domain.repository.ledger_entry_repository import AbstractLedgerEntryRepository
@@ -39,13 +40,26 @@ class LedgerEntryListQueryService:
     def __init__(self, repository: AbstractLedgerEntryRepository) -> None:
         self._repository = repository
 
-    async def get(self, *, limit: int | None = None, cursor: str | None = None) -> EntryPage:
+    async def get(
+        self,
+        *,
+        limit: int | None = None,
+        cursor: str | None = None,
+        period: DatePeriod | None = None,
+    ) -> EntryPage:
         page_size = DEFAULT_PAGE_SIZE if limit is None else limit
         if page_size < 1:
             page_size = DEFAULT_PAGE_SIZE
         page_size = min(page_size, MAX_PAGE_SIZE)
         after = decode_cursor(cursor) if cursor else None
-        rows = await self._repository.list_recent(limit=page_size + 1, after=after)
+        occurred_from = period.start_utc() if period is not None else None
+        occurred_before = period.end_exclusive_utc() if period is not None else None
+        rows = await self._repository.list_recent(
+            limit=page_size + 1,
+            after=after,
+            occurred_from=occurred_from,
+            occurred_before=occurred_before,
+        )
         has_more = len(rows) > page_size
         items = tuple(rows[:page_size])
         next_cursor = None
@@ -53,3 +67,16 @@ class LedgerEntryListQueryService:
             last = items[-1]
             next_cursor = encode_cursor(last.occurred_at, last.id)
         return EntryPage(items=items, next_cursor=next_cursor)
+
+
+class OccupiedMonthsQueryService:
+    def __init__(self, repository: AbstractLedgerEntryRepository) -> None:
+        self._repository = repository
+
+    async def get(self) -> tuple[str, ...]:
+        months: set[str] = set()
+        for stamp in await self._repository.list_occurrence_times():
+            aware = stamp if stamp.tzinfo is not None else stamp.replace(tzinfo=UTC)
+            local = aware.astimezone(MADRID).date()
+            months.add(f"{local.year:04d}-{local.month:02d}")
+        return tuple(sorted(months, reverse=True))

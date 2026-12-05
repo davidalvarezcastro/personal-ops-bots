@@ -22,8 +22,14 @@ class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
         *,
         limit: int,
         after: tuple[datetime, str] | None = None,
+        occurred_from: datetime | None = None,
+        occurred_before: datetime | None = None,
     ) -> list[LedgerEntry]:
         rows = [item for item in self.items if item.type is not EntryType.TRANSFER]
+        if occurred_from is not None:
+            rows = [item for item in rows if item.occurred_at >= occurred_from]
+        if occurred_before is not None:
+            rows = [item for item in rows if item.occurred_at < occurred_before]
         rows.sort(key=lambda item: (item.occurred_at, item.id), reverse=True)
         if after is not None:
             occurred_at, entry_id = after
@@ -33,6 +39,9 @@ class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
                 if item.occurred_at < occurred_at or (item.occurred_at == occurred_at and item.id < entry_id)
             ]
         return rows[:limit]
+
+    async def list_occurrence_times(self) -> list[datetime]:
+        return [item.occurred_at for item in self.items if item.type is not EntryType.TRANSFER]
 
     async def remove(self, entry: LedgerEntry) -> None:
         self.items = [item for item in self.items if item.id != entry.id]

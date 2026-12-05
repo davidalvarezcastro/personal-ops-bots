@@ -27,6 +27,8 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
         *,
         limit: int,
         after: tuple[datetime, str] | None = None,
+        occurred_from: datetime | None = None,
+        occurred_before: datetime | None = None,
     ) -> list[LedgerEntry]:
         stmt = (
             select(LedgerEntry)
@@ -34,6 +36,10 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
             .order_by(ledger_entries_table.c.occurred_at.desc(), ledger_entries_table.c.id.desc())
             .limit(limit)
         )
+        if occurred_from is not None:
+            stmt = stmt.where(ledger_entries_table.c.occurred_at >= occurred_from)
+        if occurred_before is not None:
+            stmt = stmt.where(ledger_entries_table.c.occurred_at < occurred_before)
         if after is not None:
             occurred_at, entry_id = after
             stmt = stmt.where(
@@ -45,6 +51,13 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
                     ),
                 )
             )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def list_occurrence_times(self) -> list[datetime]:
+        stmt = select(ledger_entries_table.c.occurred_at).where(
+            ledger_entries_table.c.type != EntryType.TRANSFER
+        )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 

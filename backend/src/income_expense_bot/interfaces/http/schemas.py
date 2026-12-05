@@ -48,6 +48,10 @@ class EntryPageOut(BaseModel):
     next_cursor: str | None = None
 
 
+class OccupiedMonthsOut(BaseModel):
+    months: list[str]
+
+
 class EntryCreate(BaseModel):
     type: Literal["expense", "income"]
     amount: str
