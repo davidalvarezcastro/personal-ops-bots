@@ -31,6 +31,14 @@ class AbstractLedgerEntryRepository(ABC):
     ) -> list[LedgerEntry]: ...
 
     @abstractmethod
+    async def list_in_period(
+        self,
+        *,
+        occurred_from: datetime,
+        occurred_before: datetime,
+    ) -> list[LedgerEntry]: ...
+
+    @abstractmethod
     async def list_occurrence_times(self) -> list[datetime]: ...
 
     @abstractmethod

@@ -54,6 +54,24 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def list_in_period(
+        self,
+        *,
+        occurred_from: datetime,
+        occurred_before: datetime,
+    ) -> list[LedgerEntry]:
+        stmt = (
+            select(LedgerEntry)
+            .where(
+                ledger_entries_table.c.type != EntryType.TRANSFER,
+                ledger_entries_table.c.occurred_at >= occurred_from,
+                ledger_entries_table.c.occurred_at < occurred_before,
+            )
+            .order_by(ledger_entries_table.c.occurred_at.asc(), ledger_entries_table.c.id.asc())
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
     async def list_occurrence_times(self) -> list[datetime]:
         stmt = select(ledger_entries_table.c.occurred_at).where(
             ledger_entries_table.c.type != EntryType.TRANSFER

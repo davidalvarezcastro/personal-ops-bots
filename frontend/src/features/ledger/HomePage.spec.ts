@@ -16,6 +16,7 @@ vi.mock("./api", () => ({
   createEntry: vi.fn(),
   patchEntry: vi.fn(),
   deleteEntry: vi.fn(),
+  fetchExpenseYear: vi.fn(),
 }));
 
 function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): LedgerEntry {
@@ -50,7 +51,10 @@ const emptyBalance: Balance = {
 async function mountHome() {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: "/", component: HomePage }],
+    routes: [
+      { path: "/", component: HomePage },
+      { path: "/year", component: HomePage },
+    ],
   });
   await router.push("/");
   await router.isReady();

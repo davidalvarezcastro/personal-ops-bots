@@ -25,6 +25,7 @@ from income_expense_bot.application.handler.record_expense import RecordExpenseH
 from income_expense_bot.application.handler.record_income import RecordIncomeHandler
 from income_expense_bot.application.query.balance import LedgerBalanceQueryService
 from income_expense_bot.application.query.entries import LedgerEntryListQueryService, OccupiedMonthsQueryService
+from income_expense_bot.application.query.expense_year import ExpenseYearQueryService, parse_calendar_year
 from income_expense_bot.application.query.period import parse_iso_date, resolve_period
 from income_expense_bot.config import Config
 from income_expense_bot.domain.exception.ledger import (
@@ -54,9 +55,11 @@ from income_expense_bot.interfaces.http.schemas import (
     EntryOut,
     EntryPageOut,
     EntryPatch,
+    ExpenseYearOut,
     OccupiedMonthsOut,
     balance_to_out,
     entry_to_out,
+    expense_year_to_out,
 )
 
 
@@ -171,6 +174,14 @@ def create_app(config: Config | None = None) -> FastAPI:
             items=[entry_to_out(item) for item in page.items],
             next_cursor=page.next_cursor,
         )
+
+    @application.get("/api/v1/expense-year", response_model=ExpenseYearOut)
+    async def get_expense_year(request: Request, year: str = Query(...)) -> ExpenseYearOut:
+        parsed = parse_calendar_year(year)
+        uow = _uow(request)
+        async with uow as unit:
+            result = await ExpenseYearQueryService(unit.entries).get(parsed)
+        return expense_year_to_out(result)
 
     @application.get("/api/v1/entry-months", response_model=OccupiedMonthsOut)
     async def list_entry_months(request: Request) -> OccupiedMonthsOut:
