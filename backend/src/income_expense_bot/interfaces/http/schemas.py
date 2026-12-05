@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from income_expense_bot.application.query.balance import BalanceResult
+from income_expense_bot.application.query.expense_year import ExpenseYearResult
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 
 
@@ -51,6 +52,26 @@ class EntryPageOut(BaseModel):
 
 class OccupiedMonthsOut(BaseModel):
     months: list[str]
+
+
+class MonthExpenseOut(BaseModel):
+    month: str
+    expense_cents: int
+    expense_by_category: list[BalanceCategoryOut]
+
+
+class CurrencyExpenseYearOut(BaseModel):
+    currency: str
+    expense_cents: int
+    expense_by_category: list[BalanceCategoryOut]
+    months: list[MonthExpenseOut]
+
+
+class ExpenseYearOut(BaseModel):
+    year: int
+    start: str
+    end: str
+    currencies: list[CurrencyExpenseYearOut]
 
 
 class EntryCreate(BaseModel):
@@ -100,6 +121,36 @@ def balance_to_out(result: BalanceResult) -> BalanceOut:
                 income_by_category=[
                     BalanceCategoryOut(category=row.category, amount_cents=row.amount_cents)
                     for row in group.income_by_category
+                ],
+            )
+            for group in result.currencies
+        ],
+    )
+
+
+def expense_year_to_out(result: ExpenseYearResult) -> ExpenseYearOut:
+    return ExpenseYearOut(
+        year=result.year,
+        start=result.period.start.isoformat(),
+        end=result.period.end.isoformat(),
+        currencies=[
+            CurrencyExpenseYearOut(
+                currency=group.currency,
+                expense_cents=group.expense_cents,
+                expense_by_category=[
+                    BalanceCategoryOut(category=row.category, amount_cents=row.amount_cents)
+                    for row in group.expense_by_category
+                ],
+                months=[
+                    MonthExpenseOut(
+                        month=bucket.month,
+                        expense_cents=bucket.expense_cents,
+                        expense_by_category=[
+                            BalanceCategoryOut(category=row.category, amount_cents=row.amount_cents)
+                            for row in bucket.expense_by_category
+                        ],
+                    )
+                    for bucket in group.months
                 ],
             )
             for group in result.currencies

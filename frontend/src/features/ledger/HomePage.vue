@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, ref, watch } from "vue";
 
 import { createEntry, deleteEntry, fetchBalance, fetchCategories, fetchEntries, fetchEntryMonths, patchEntry } from "./api";
+import LedgerNav from "./LedgerNav.vue";
 import CaptureSheet from "./CaptureSheet.vue";
 import EditSheet from "./EditSheet.vue";
 import EntryRow from "./EntryRow.vue";
@@ -120,6 +121,7 @@ const deleteMutation = useMutation({
 
 <template>
   <div class="mx-auto max-w-md space-y-8 bg-white px-4 pb-28 pt-6 text-black" data-testid="home">
+    <LedgerNav active="home" />
     <MonthSummary
       :selected-month="selectedMonth"
       :occupied-months="occupiedMonths"

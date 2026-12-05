@@ -334,6 +334,27 @@ def test_patch_payee_notes_keeps_october_occurrence(tmp_path: Path) -> None:
         assert blank.status_code == 400
 
 
+def test_expense_year_history(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Mar", occurred_at=datetime(2026, 3, 10, 12, tzinfo=madrid))
+        _seed_expense(client, payee="Apr", occurred_at=datetime(2026, 4, 2, 12, tzinfo=madrid))
+        ok = client.get("/api/v1/expense-year", params={"year": "2026"})
+        bad = client.get("/api/v1/expense-year", params={"year": "26"})
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["year"] == 2026
+    assert body["start"] == "2026-01-01"
+    assert body["end"] == "2026-12-31"
+    months = body["currencies"][0]["months"]
+    assert len(months) == 12
+    by_month = {row["month"]: row for row in months}
+    assert by_month["2026-03"]["expense_cents"] == 100
+    assert by_month["2026-04"]["expense_cents"] == 100
+    assert by_month["2026-01"]["expense_cents"] == 0
+    assert bad.status_code == 400
+
+
 def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
     dist = tmp_path / "static"
     dist.mkdir()
@@ -342,6 +363,7 @@ def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) 
     with _client(tmp_path) as client:
         home = client.get("/")
         entries = client.get("/entries")
+        year = client.get("/year")
         api = client.get("/api/v1/balance")
     assert home.status_code == 200
     assert "text/html" in home.headers["content-type"]
@@ -349,6 +371,9 @@ def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) 
     assert entries.status_code == 200
     assert "text/html" in entries.headers["content-type"]
     assert "ledger spa" in entries.text
+    assert year.status_code == 200
+    assert "text/html" in year.headers["content-type"]
+    assert "ledger spa" in year.text
     assert api.status_code == 200
     assert api.headers["content-type"].startswith("application/json")
     assert "currencies" in api.json()

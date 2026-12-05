@@ -49,6 +49,43 @@ export interface EntryPage {
   next_cursor: string | null;
 }
 
+export interface MonthExpenseBucket {
+  month: string;
+  expense_cents: number;
+  expense_by_category: CategoryTotal[];
+}
+
+export interface CurrencyExpenseYear {
+  currency: string;
+  expense_cents: number;
+  expense_by_category: CategoryTotal[];
+  months: MonthExpenseBucket[];
+}
+
+export interface ExpenseYear {
+  year: number;
+  start: string;
+  end: string;
+  currencies: CurrencyExpenseYear[];
+}
+
+export const MONTH_TICKS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"] as const;
+
+export const UNCATEGORIZED_FILL = "bg-[#B0B0B0]" as const;
+
+export const STACK_FILLS = [
+  "bg-[#111111]",
+  "bg-[#2563EB]",
+  "bg-[#E11D48]",
+  "bg-[#059669]",
+  "bg-[#D97706]",
+  "bg-[#7C3AED]",
+  "bg-[#0891B2]",
+  "bg-[#EA580C]",
+  "bg-[#4F46E5]",
+  "bg-[#65A30D]",
+] as const;
+
 export function formatCents(cents: number, currency = "EUR"): string {
   const sign = cents < 0 ? "-" : "";
   const abs = Math.abs(cents);
@@ -69,6 +106,18 @@ export function monthLabel(start: string): string {
   const [year, month] = start.split("-");
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
   return date.toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+export function madridYear(at: Date = new Date()): string {
+  return madridYearMonth(at).slice(0, 4);
+}
+
+export function occupiedYears(months: string[]): string[] {
+  const years = new Set<string>();
+  for (const month of months) {
+    years.add(month.slice(0, 4));
+  }
+  return [...years].sort();
 }
 
 export function madridYearMonth(at: Date = new Date()): string {

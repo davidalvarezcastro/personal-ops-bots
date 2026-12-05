@@ -40,6 +40,22 @@ class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
             ]
         return rows[:limit]
 
+    async def list_in_period(
+        self,
+        *,
+        occurred_from: datetime,
+        occurred_before: datetime,
+    ) -> list[LedgerEntry]:
+        rows = [
+            item
+            for item in self.items
+            if item.type is not EntryType.TRANSFER
+            and item.occurred_at >= occurred_from
+            and item.occurred_at < occurred_before
+        ]
+        rows.sort(key=lambda item: (item.occurred_at, item.id))
+        return rows
+
     async def list_occurrence_times(self) -> list[datetime]:
         return [item.occurred_at for item in self.items if item.type is not EntryType.TRANSFER]
 

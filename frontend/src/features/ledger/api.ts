@@ -1,4 +1,4 @@
-import type { Balance, EntryPage, EntryType, LedgerEntry } from "./types";
+import type { Balance, EntryPage, EntryType, ExpenseYear, LedgerEntry } from "./types";
 
 export function resolveApiBase(value: string | undefined): string {
   return value?.trim() ?? "";
@@ -57,6 +57,10 @@ export function fetchEntries(
 
 export function fetchEntryMonths(): Promise<{ months: string[] }> {
   return request<{ months: string[] }>("/api/v1/entry-months");
+}
+
+export function fetchExpenseYear(year: string): Promise<ExpenseYear> {
+  return request<ExpenseYear>(`/api/v1/expense-year?year=${year}`);
 }
 
 export function fetchCategories(type: EntryType): Promise<{ type: string; categories: string[] }> {

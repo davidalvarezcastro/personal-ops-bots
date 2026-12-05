@@ -16,4 +16,9 @@ describe("router", () => {
     expect(names).not.toContain("entries");
     expect(paths).not.toContain("/entries");
   });
+
+  it("has a year insights route", () => {
+    const paths = router.getRoutes().map((route) => route.path);
+    expect(paths).toContain("/year");
+  });
 });
