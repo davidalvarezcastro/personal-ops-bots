@@ -106,7 +106,11 @@ describe("HomePage", () => {
     expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(12);
     expect(wrapper.find('a[href="/entries"]').exists()).toBe(false);
     const edits = wrapper.findAll('[data-testid="edit"]');
-    await edits[edits.length - 1].trigger("click");
+    const lastEdit = edits.at(-1);
+    if (!lastEdit) {
+      throw new Error("expected at least one edit control");
+    }
+    await lastEdit.trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="edit-sheet"]').exists()).toBe(true);
   });
