@@ -164,6 +164,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         cursor: str | None = None,
         start: str | None = None,
         end: str | None = None,
+        category: str | None = None,
     ) -> EntryPageOut:
         start_date = parse_iso_date(start) if start else None
         end_date = parse_iso_date(end) if end else None
@@ -173,7 +174,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         uow = _uow(request)
         async with uow as unit:
             page = await LedgerEntryListQueryService(unit.entries).get(
-                limit=limit, cursor=cursor, period=period
+                limit=limit, cursor=cursor, period=period, category=category
             )
         return EntryPageOut(
             items=[entry_to_out(item) for item in page.items],

@@ -29,6 +29,7 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
         after: tuple[datetime, str] | None = None,
         occurred_from: datetime | None = None,
         occurred_before: datetime | None = None,
+        category: str | None = None,
     ) -> list[LedgerEntry]:
         stmt = (
             select(LedgerEntry)
@@ -40,6 +41,11 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
             stmt = stmt.where(ledger_entries_table.c.occurred_at >= occurred_from)
         if occurred_before is not None:
             stmt = stmt.where(ledger_entries_table.c.occurred_at < occurred_before)
+        if category is not None:
+            stmt = stmt.where(
+                ledger_entries_table.c.type == EntryType.EXPENSE,
+                ledger_entries_table.c.category == category,
+            )
         if after is not None:
             occurred_at, entry_id = after
             stmt = stmt.where(

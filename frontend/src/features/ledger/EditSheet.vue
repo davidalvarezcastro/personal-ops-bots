@@ -10,6 +10,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   save: [payload: { category: string; payee: string; notes: string }];
+  remove: [];
 }>();
 
 const payee = ref("");
@@ -69,6 +70,14 @@ function submit() {
         <button type="button" class="flex-1 cursor-pointer border border-black py-3 text-xs uppercase tracking-widest" @click="emit('close')">Cancel</button>
         <button type="submit" class="flex-1 cursor-pointer bg-black py-3 text-xs uppercase tracking-widest text-white" data-testid="edit-save">Save</button>
       </div>
+      <button
+        type="button"
+        class="mt-4 w-full cursor-pointer py-2 text-xs uppercase tracking-widest underline"
+        data-testid="edit-delete"
+        @click="emit('remove')"
+      >
+        Delete
+      </button>
     </form>
   </div>
 </template>
