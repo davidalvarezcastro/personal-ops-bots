@@ -4,6 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
+from pytest import MonkeyPatch
 
 from income_expense_bot.config import Config
 from income_expense_bot.interfaces.http.app import create_app
@@ -227,4 +228,24 @@ def test_create_and_list_notes(tmp_path: Path) -> None:
         listed = client.get("/api/v1/entries").json()["items"]
         assert listed[0]["notes"] == "Panetone y Trenza"
         assert listed[0]["payee"] == "Mercadillo Navidad"
+
+
+def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    dist = tmp_path / "static"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>ledger spa</html>", encoding="utf-8")
+    monkeypatch.setenv("LEDGER_STATIC_DIR", str(dist))
+    with _client(tmp_path) as client:
+        home = client.get("/")
+        entries = client.get("/entries")
+        api = client.get("/api/v1/balance")
+    assert home.status_code == 200
+    assert "text/html" in home.headers["content-type"]
+    assert "ledger spa" in home.text
+    assert entries.status_code == 200
+    assert "text/html" in entries.headers["content-type"]
+    assert "ledger spa" in entries.text
+    assert api.status_code == 200
+    assert api.headers["content-type"].startswith("application/json")
+    assert "currencies" in api.json()
 

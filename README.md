@@ -85,6 +85,8 @@ pnpm dev
 
 Open `http://localhost:5173`. Home is the current calendar month (`Europe/Madrid`) plus the eight newest entries.
 
+From the repo root, `docker compose up --build` builds the image once and starts the bot plus the SPA at `http://127.0.0.1:8080`.
+
 ### Raspberry Pi 3B (64-bit) — manual release
 
 Target: Pi 3B, 1 GB RAM. **Build and push from a laptop** (`linux/arm64`). Do not build on the Pi by default (likely OOM). The image lives in GitHub Container Registry (private).
@@ -99,7 +101,7 @@ docker buildx build --platform linux/arm64 \
   --push .
 ```
 
-On the Pi (`~/personal-ops-bots`, `read:packages`), `.env` only needs Telegram secrets. Compose already sets `LEDGER_SQLITE_PATH=/data/ledger.sqlite` and `LOG_FORMAT=json`. Create `data/` as the Pi user (uid 1000), not with `sudo`, so the container can write the SQLite file.
+On the Pi (`~/personal-ops-bots`, `read:packages`), `.env` only needs Telegram secrets. Compose already sets `LEDGER_SQLITE_PATH=/data/ledger.sqlite` and `LOG_FORMAT=json`. Create `data/` as the Pi user (uid 1000), not with `sudo`, so the container can write the SQLite file. Pull the GHCR image before `up` so Compose does not try to `build:` on the Pi.
 
 ```sh
 cat > .env <<'EOF'
@@ -115,7 +117,9 @@ docker compose up -d
 
 If you already created `data/` as root, fix ownership: `sudo chown -R 1000:1000 data`.
 
-Compose bind-mounts `./data` to `/data`, restarts after crash or reboot (`unless-stopped`), caps memory at 384 MB, and publishes **no ports**. Logs: `docker compose logs -f`.
+Compose starts two services from the same GHCR image: the Telegram bot (no published ports, 384 MB) and the ledger SPA+API (`income-expense-web`, 192 MB) on host **8080**. Bind-mount `./data` is shared. Do not port-forward 8080 on the home router; keep it LAN-only.
+
+On a phone or laptop on home Wi-Fi, open `http://<pi-ip>:8080` (replace `<pi-ip>` with the Pi's LAN address). The SPA talks to `/api/v1` on that same origin. Logs: `docker compose logs -f`.
 
 Building on the Pi is a **last resort**: stop the bot first and expect heavy swap.
 
