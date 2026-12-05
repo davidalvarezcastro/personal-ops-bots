@@ -53,5 +53,6 @@ async def test_legacy_rows_read_as_eur(tmp_path: Path) -> None:
         assert entry.currency == "EUR"
         assert entry.notes == ""
         assert entry.amount_cents == 1000
+        assert entry.updated_at == entry.occurred_at
     finally:
         await engine.dispose()

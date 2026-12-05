@@ -30,7 +30,9 @@ class RecordIncomeCommand(Command):
 @dataclass(frozen=True)
 class ChangeEntryCategoryCommand(Command):
     entry_id: str
-    category: str
+    category: str | None = None
+    payee: str | None = None
+    notes: str | None = None
 
 
 @dataclass(frozen=True)

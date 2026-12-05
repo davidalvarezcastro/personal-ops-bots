@@ -54,9 +54,21 @@ def _ensure_notes_column(sync_connection: Connection) -> None:
         )
 
 
+def _ensure_updated_at_column(sync_connection: Connection) -> None:
+    if "updated_at" not in _column_names(sync_connection):
+        sync_connection.execute(
+            text(
+                "ALTER TABLE ledger_entries ADD COLUMN updated_at DATETIME "
+                "NOT NULL DEFAULT '1970-01-01 00:00:00'"
+            )
+        )
+        sync_connection.execute(text("UPDATE ledger_entries SET updated_at = occurred_at"))
+
+
 async def create_schema(engine: AsyncEngine) -> None:
     start_mappers()
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
         await connection.run_sync(_ensure_currency_column)
         await connection.run_sync(_ensure_notes_column)
+        await connection.run_sync(_ensure_updated_at_column)

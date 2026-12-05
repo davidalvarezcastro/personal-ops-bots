@@ -218,7 +218,12 @@ def create_app(config: Config | None = None) -> FastAPI:
     async def patch_entry(request: Request, entry_id: str, body: EntryPatch) -> EntryOut:
         uow = _uow(request)
         await ChangeEntryCategoryHandler(uow).handle(
-            ChangeEntryCategoryCommand(entry_id=entry_id, category=body.category)
+            ChangeEntryCategoryCommand(
+                entry_id=entry_id,
+                category=body.category if "category" in body.model_fields_set else None,
+                payee=body.payee if "payee" in body.model_fields_set else None,
+                notes=body.notes if "notes" in body.model_fields_set else None,
+            )
         )
         async with uow as unit:
             entry = await unit.entries.get(entry_id)

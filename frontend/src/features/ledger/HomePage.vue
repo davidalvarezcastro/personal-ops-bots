@@ -101,7 +101,8 @@ const saveMutation = useMutation({
 });
 
 const editMutation = useMutation({
-  mutationFn: (category: string) => patchEntry(editing.value!.id, category),
+  mutationFn: (payload: { category: string; payee: string; notes: string }) =>
+    patchEntry(editing.value!.id, payload),
   onSuccess: () => {
     editing.value = null;
     invalidate();

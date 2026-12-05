@@ -41,6 +41,7 @@ export interface LedgerEntry {
   category: string;
   payment_method: string;
   occurred_at: string;
+  updated_at: string;
 }
 
 export interface EntryPage {
@@ -90,6 +91,32 @@ export function monthBounds(yearMonth: string): { start: string; end: string } {
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const pad = (value: number) => String(value).padStart(2, "0");
   return { start: `${year}-${pad(month)}-01`, end: `${year}-${pad(month)}-${pad(last)}` };
+}
+
+export function formatOccurrenceDate(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatToParts(new Date(iso));
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = (parts.find((part) => part.type === "month")?.value ?? "").replace(/\./g, "").toUpperCase();
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  return `${day} ${month} ${year}`;
+}
+
+export function madridCalendarDay(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
 }
 
 export function shiftMonth(yearMonth: string, delta: number): string {

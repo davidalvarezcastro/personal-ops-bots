@@ -23,6 +23,7 @@ async def test_change_category_on_expense() -> None:
     )
     assert uow.entries.items[0].category == "Groceries"
     assert uow.entries.items[0].amount_cents == 1250
+    assert uow.entries.items[0].payee == "Mercadona"
 
 
 async def test_change_category_rejects_salary_on_expense() -> None:
@@ -34,6 +35,28 @@ async def test_change_category_rejects_salary_on_expense() -> None:
         await ChangeEntryCategoryHandler(uow).handle(
             ChangeEntryCategoryCommand(entry_id=uow.entries.items[0].id, category="Salary")
         )
+
+
+async def test_change_payee_and_notes_omits_category() -> None:
+    uow = FakeUnitOfWork()
+    await RecordExpenseHandler(uow).handle(
+        RecordExpenseCommand(amount_cents=1250, payee="Mercadona", category="Groceries")
+    )
+    entry = uow.entries.items[0]
+    occurred = entry.occurred_at
+    await ChangeEntryCategoryHandler(uow).handle(
+        ChangeEntryCategoryCommand(
+            entry_id=entry.id,
+            payee="Mercadillo Navidad",
+            notes="Panetone y Trenza",
+        )
+    )
+    updated = uow.entries.items[0]
+    assert updated.payee == "Mercadillo Navidad"
+    assert updated.notes == "Panetone y Trenza"
+    assert updated.category == "Groceries"
+    assert updated.occurred_at == occurred
+    assert updated.updated_at >= occurred
 
 
 async def test_change_category_missing_id() -> None:

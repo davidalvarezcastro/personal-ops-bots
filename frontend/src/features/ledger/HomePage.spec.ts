@@ -27,6 +27,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     notes: "",
     payment_method: "card",
     occurred_at: "2026-11-07T10:00:00+00:00",
+    updated_at: "2026-11-07T10:00:00+00:00",
     ...partial,
   };
 }
@@ -392,7 +393,77 @@ describe("HomePage", () => {
     await wrapper.get('[data-testid="edit-category"]').setValue("Transport");
     await wrapper.get('[data-testid="edit-sheet"]').get("form").trigger("submit");
     await flushPromises();
-    expect(api.patchEntry).toHaveBeenCalledWith("1", "Transport");
+    expect(api.patchEntry).toHaveBeenCalledWith("1", {
+      category: "Transport",
+      payee: "Shop",
+      notes: "",
+    });
+  });
+
+  it("shows occurrence date on each row", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [
+        entry({
+          id: "1",
+          payee: "Mercadona",
+          occurred_at: "2026-10-15T12:00:00+00:00",
+          updated_at: "2026-12-05T12:00:00+00:00",
+        }),
+      ],
+      next_cursor: null,
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="occurred-at"]').text()).toBe("15 OCT 2026");
+    expect(wrapper.text()).not.toContain("5 DEC 2026");
+  });
+
+  it("edits merchant and notes without leaving October", async () => {
+    const october = entry({
+      id: "1",
+      payee: "Mercadona",
+      category: "Groceries",
+      occurred_at: "2026-10-15T12:00:00+00:00",
+      updated_at: "2026-10-15T12:00:00+00:00",
+    });
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-10"] });
+    vi.mocked(api.fetchBalance).mockImplementation(async (start) => {
+      if (start === "2026-10-01") {
+        return { ...emptyBalance, start: "2026-10-01", end: "2026-10-31" };
+      }
+      return emptyBalance;
+    });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-10-01") {
+        return { items: [october], next_cursor: null };
+      }
+      return { items: [], next_cursor: null };
+    });
+    vi.mocked(api.patchEntry).mockResolvedValue({
+      ...october,
+      payee: "Mercadillo Navidad",
+      notes: "Panetone y Trenza",
+      updated_at: "2026-12-05T12:00:00+00:00",
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    const picker = wrapper.get('[data-testid="month-picker"]');
+    await picker.setValue("2026-10");
+    await picker.trigger("change");
+    await flushPromises();
+    await wrapper.get('[data-testid="edit"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="edit-payee"]').setValue("Mercadillo Navidad");
+    await wrapper.get('[data-testid="edit-notes"]').setValue("Panetone y Trenza");
+    expect(wrapper.find('[data-testid="edit-updated"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="edit-sheet"]').get("form").trigger("submit");
+    await flushPromises();
+    expect(api.patchEntry).toHaveBeenCalledWith("1", {
+      category: "Groceries",
+      payee: "Mercadillo Navidad",
+      notes: "Panetone y Trenza",
+    });
+    expect(wrapper.text()).toContain("October 2026");
   });
 
   it("removes a row after confirm delete", async () => {
