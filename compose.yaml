@@ -1,6 +1,8 @@
+x-ledger-image: &ledger-image ghcr.io/davidalvarezcastro/income-expense-bot:1.0.0
+
 services:
   income-expense-bot:
-    image: ghcr.io/davidalvarezcastro/income-expense-bot:latest
+    image: *ledger-image
     build: .
     env_file:
       - path: .env
@@ -21,7 +23,7 @@ services:
         max-file: "3"
 
   income-expense-web:
-    image: ghcr.io/davidalvarezcastro/income-expense-bot:latest
+    image: *ledger-image
     build: .
     command:
       - python

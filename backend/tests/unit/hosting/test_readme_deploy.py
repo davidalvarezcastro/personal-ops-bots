@@ -21,8 +21,11 @@ def test_readme_documents_ghcr_manual_release() -> None:
     assert "TELEGRAM_ALLOWED_USER_IDS=123456789" in pi_section
     assert "LEDGER_SQLITE_PATH=ledger.sqlite" not in pi_section
     assert "last resort" in text.lower()
+    version = (README.parent / "VERSION").read_text(encoding="utf-8").strip()
     assert image in text
-    assert f"image: {image}:latest" in compose
+    assert f"{image}:$VERSION" in text
+    assert f"x-ledger-image: &ledger-image {image}:{version}" in compose
+    assert "image: *ledger-image" in compose
     assert "income-expense-web" in compose
     assert "http://<pi-ip>:8080" in text
     assert "Wi-Fi" in text

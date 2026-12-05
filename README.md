@@ -94,8 +94,10 @@ Target: Pi 3B, 1 GB RAM. **Build and push from a laptop** (`linux/arm64`). Do no
 On the laptop (`write:packages`):
 
 ```sh
+VERSION=$(cat VERSION)
 docker login ghcr.io
 docker buildx build --platform linux/arm64 \
+  -t ghcr.io/davidalvarezcastro/income-expense-bot:$VERSION \
   -t ghcr.io/davidalvarezcastro/income-expense-bot:latest \
   -t ghcr.io/davidalvarezcastro/income-expense-bot:$(git rev-parse --short HEAD) \
   --push .
