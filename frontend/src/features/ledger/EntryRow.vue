@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatCents, type LedgerEntry } from "./types";
+import { formatCents, formatOccurrenceDate, type LedgerEntry } from "./types";
 
 defineProps<{ entry: LedgerEntry }>();
 const emit = defineEmits<{ edit: []; remove: [] }>();
@@ -9,6 +9,9 @@ const emit = defineEmits<{ edit: []; remove: [] }>();
   <li class="flex items-center justify-between gap-3 py-4">
     <div class="min-w-0">
       <p class="truncate font-medium">{{ entry.payee }}</p>
+      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="occurred-at">
+        {{ formatOccurrenceDate(entry.occurred_at) }}
+      </p>
       <p v-if="entry.notes" class="mt-1 text-sm" data-testid="notes">{{ entry.notes }}</p>
       <p class="mt-1 text-xs uppercase tracking-widest">{{ entry.category }} · {{ entry.type }}</p>
     </div>

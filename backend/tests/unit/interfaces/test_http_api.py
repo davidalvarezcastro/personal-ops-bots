@@ -305,6 +305,33 @@ def test_create_and_list_notes(tmp_path: Path) -> None:
         listed = client.get("/api/v1/entries").json()["items"]
         assert listed[0]["notes"] == "Panetone y Trenza"
         assert listed[0]["payee"] == "Mercadillo Navidad"
+        assert listed[0]["updated_at"]
+        assert listed[0]["occurred_at"]
+
+
+def test_patch_payee_notes_keeps_october_occurrence(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    occurred = datetime(2026, 10, 15, 12, tzinfo=madrid)
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Mercadona", occurred_at=occurred)
+        listed = client.get("/api/v1/entries", params={"start": "2026-10-01", "end": "2026-10-31"}).json()["items"]
+        entry_id = listed[0]["id"]
+        occurred_at = listed[0]["occurred_at"]
+        patched = client.patch(
+            f"/api/v1/entries/{entry_id}",
+            json={"payee": "Mercadillo Navidad", "notes": "Panetone y Trenza"},
+        )
+        assert patched.status_code == 200
+        assert patched.json()["payee"] == "Mercadillo Navidad"
+        assert patched.json()["notes"] == "Panetone y Trenza"
+        assert patched.json()["occurred_at"] == occurred_at
+        assert patched.json()["updated_at"] != occurred_at
+        october = client.get("/api/v1/entries", params={"start": "2026-10-01", "end": "2026-10-31"}).json()["items"]
+        december = client.get("/api/v1/entries", params={"start": "2026-12-01", "end": "2026-12-31"}).json()["items"]
+        assert october[0]["id"] == entry_id
+        assert december == []
+        blank = client.patch(f"/api/v1/entries/{entry_id}", json={"payee": "  "})
+        assert blank.status_code == 400
 
 
 def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:

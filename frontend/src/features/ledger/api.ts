@@ -74,10 +74,13 @@ export function createEntry(body: {
   return request<LedgerEntry>("/api/v1/entries", { method: "POST", body: JSON.stringify(body) });
 }
 
-export function patchEntry(id: string, category: string): Promise<LedgerEntry> {
+export function patchEntry(
+  id: string,
+  body: { category: string; payee: string; notes: string },
+): Promise<LedgerEntry> {
   return request<LedgerEntry>(`/api/v1/entries/${id}`, {
     method: "PATCH",
-    body: JSON.stringify({ category }),
+    body: JSON.stringify(body),
   });
 }
 

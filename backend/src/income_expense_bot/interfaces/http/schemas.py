@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from income_expense_bot.application.query.balance import BalanceResult
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
@@ -41,6 +41,7 @@ class EntryOut(BaseModel):
     category: str
     payment_method: str
     occurred_at: datetime
+    updated_at: datetime
 
 
 class EntryPageOut(BaseModel):
@@ -62,7 +63,9 @@ class EntryCreate(BaseModel):
 
 
 class EntryPatch(BaseModel):
-    category: str = Field(min_length=1)
+    category: str | None = None
+    payee: str | None = None
+    notes: str | None = None
 
 
 def entry_to_out(entry: LedgerEntry) -> EntryOut:
@@ -76,6 +79,7 @@ def entry_to_out(entry: LedgerEntry) -> EntryOut:
         category=entry.category,
         payment_method=str(entry.payment_method),
         occurred_at=entry.occurred_at,
+        updated_at=entry.updated_at,
     )
 
 

@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 import pytest
 
-from income_expense_bot.domain.exception.ledger import InvalidCategoryError
+from income_expense_bot.domain.exception.ledger import InvalidCategoryError, MissingPayeeError
 from income_expense_bot.domain.model.entry_type import EntryType, PaymentMethod
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 from income_expense_bot.domain.model.money import Money
@@ -18,6 +19,7 @@ def test_record_expense_never_transfer() -> None:
     assert entry.currency == "EUR"
     assert entry.notes == ""
     assert before <= entry.occurred_at <= after
+    assert entry.updated_at == entry.occurred_at
 
 
 def test_record_expense_stores_notes() -> None:
@@ -51,3 +53,36 @@ def test_change_category_rejects_income_name_on_expense() -> None:
         entry.change_category("Salary")
     assert entry.category == "Uncategorized"
     assert entry.amount_cents == 1250
+
+
+def test_update_details_keeps_october_occurrence() -> None:
+    occurred = datetime(2026, 10, 15, 12, tzinfo=UTC)
+    entry = LedgerEntry.record_expense(
+        money=Money(cents=1250),
+        payee="Mercadona",
+        category="Groceries",
+        occurred_at=occurred,
+    )
+    assert entry.updated_at == occurred
+    december = datetime(2026, 12, 5, 12, tzinfo=UTC)
+    with patch("income_expense_bot.domain.model.ledger_entry._utc_now", return_value=december):
+        entry.update_details(payee="Mercadillo Navidad", notes="Panetone y Trenza")
+    assert entry.payee == "Mercadillo Navidad"
+    assert entry.notes == "Panetone y Trenza"
+    assert entry.occurred_at == occurred
+    assert entry.updated_at == december
+
+
+def test_update_details_rejects_blank_payee() -> None:
+    occurred = datetime(2026, 10, 15, 12, tzinfo=UTC)
+    entry = LedgerEntry.record_expense(
+        money=Money(cents=1250),
+        payee="Mercadona",
+        category="Groceries",
+        occurred_at=occurred,
+    )
+    with pytest.raises(MissingPayeeError):
+        entry.update_details(payee="  ")
+    assert entry.payee == "Mercadona"
+    assert entry.occurred_at == occurred
+    assert entry.updated_at == occurred

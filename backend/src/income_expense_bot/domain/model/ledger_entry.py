@@ -26,6 +26,7 @@ class LedgerEntry:
     occurred_at: datetime = field(default_factory=_utc_now)
     currency: str = DEFAULT_CURRENCY
     notes: str = ""
+    updated_at: datetime = field(default_factory=_utc_now)
 
     def __hash__(self) -> int:
         return hash(self.id)
@@ -89,6 +90,7 @@ class LedgerEntry:
         cleaned = payee.strip()
         if not cleaned:
             raise MissingPayeeError("merchant is required")
+        instant = occurred_at if occurred_at is not None else _utc_now()
         kwargs: dict[str, object] = {
             "type": entry_type,
             "amount_cents": money.cents,
@@ -97,15 +99,41 @@ class LedgerEntry:
             "payment_method": PaymentMethod.CARD,
             "currency": money.currency,
             "notes": notes.strip(),
+            "occurred_at": instant,
+            "updated_at": instant,
         }
-        if occurred_at is not None:
-            kwargs["occurred_at"] = occurred_at
         return cls(**kwargs)  # type: ignore[arg-type]
 
     def change_category(self, category: str) -> None:
-        name = category.strip()
-        lookup = {item.casefold(): item for item in catalog_for(self.type)}
-        canonical = lookup.get(name.casefold())
-        if canonical is None:
-            raise InvalidCategoryError(f"category is not allowed for {self.type}: {category}")
-        self.category = canonical
+        self.update_details(category=category)
+
+    def update_details(
+        self,
+        *,
+        category: str | None = None,
+        payee: str | None = None,
+        notes: str | None = None,
+    ) -> None:
+        next_category = self.category
+        next_payee = self.payee
+        next_notes = self.notes
+        if category is not None:
+            name = category.strip()
+            lookup = {item.casefold(): item for item in catalog_for(self.type)}
+            canonical = lookup.get(name.casefold())
+            if canonical is None:
+                raise InvalidCategoryError(f"category is not allowed for {self.type}: {category}")
+            next_category = canonical
+        if payee is not None:
+            cleaned = payee.strip()
+            if not cleaned:
+                raise MissingPayeeError("merchant is required")
+            next_payee = cleaned
+        if notes is not None:
+            next_notes = notes.strip()
+        if (next_category, next_payee, next_notes) == (self.category, self.payee, self.notes):
+            return
+        self.category = next_category
+        self.payee = next_payee
+        self.notes = next_notes
+        self.updated_at = _utc_now()
