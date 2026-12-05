@@ -123,6 +123,81 @@ def test_list_entries_invalid_range(tmp_path: Path) -> None:
     assert response.status_code == 400
 
 
+def test_list_entries_category_year_excludes_others(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="G26", occurred_at=datetime(2026, 3, 10, 12, tzinfo=madrid))
+
+        async def _extra() -> None:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            async with uow as unit:
+                await unit.entries.add(
+                    LedgerEntry.record_expense(
+                        money=Money(cents=100),
+                        payee="T26",
+                        category="Transport",
+                        occurred_at=datetime(2026, 4, 10, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.entries.add(
+                    LedgerEntry.record_expense(
+                        money=Money(cents=100),
+                        payee="G25",
+                        category="Groceries",
+                        occurred_at=datetime(2025, 3, 10, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.entries.add(
+                    LedgerEntry.record_income(
+                        money=Money(cents=180000),
+                        payee="Job",
+                        category="Salary",
+                        occurred_at=datetime(2026, 3, 10, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.commit()
+
+        asyncio.run(_extra())
+        listed = client.get(
+            "/api/v1/entries",
+            params={"category": "Groceries", "start": "2026-01-01", "end": "2026-12-31"},
+        )
+    assert listed.status_code == 200
+    payees = [item["payee"] for item in listed.json()["items"]]
+    assert payees == ["G26"]
+
+
+def test_list_entries_unknown_category(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        response = client.get("/api/v1/entries", params={"category": "NotACatalog"})
+    assert response.status_code == 400
+
+
+def test_list_entries_without_category_keeps_income(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Shop", occurred_at=datetime(2026, 11, 10, 12, tzinfo=madrid))
+
+        async def _income() -> None:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            async with uow as unit:
+                await unit.entries.add(
+                    LedgerEntry.record_income(
+                        money=Money(cents=180000),
+                        payee="Job",
+                        category="Salary",
+                        occurred_at=datetime(2026, 11, 10, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.commit()
+
+        asyncio.run(_income())
+        listed = client.get("/api/v1/entries", params={"start": "2026-11-01", "end": "2026-11-30"})
+    assert listed.status_code == 200
+    payees = {item["payee"] for item in listed.json()["items"]}
+    assert payees == {"Shop", "Job"}
+
+
 def test_list_entries_cursor_stays_in_november(tmp_path: Path) -> None:
     madrid = ZoneInfo("Europe/Madrid")
     with _client(tmp_path) as client:

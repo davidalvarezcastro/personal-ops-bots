@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import CategoryShareList from "./CategoryShareList.vue";
 import { formatCents, monthLabel, shiftMonth, type Balance } from "./types";
 
 const props = defineProps<{
@@ -102,10 +103,18 @@ function onPick(event: Event) {
             <dd class="mt-1" data-testid="expense">{{ formatCents(group.expense_cents, group.currency) }}</dd>
           </div>
         </dl>
-        <ul class="mt-4 space-y-1 text-sm" data-testid="categories">
-          <li v-for="row in group.expense_by_category" :key="'e-' + row.category">
-            {{ row.category }} {{ formatCents(row.amount_cents, group.currency) }}
-          </li>
+        <div data-testid="expense-categories">
+          <CategoryShareList
+            :rows="group.expense_by_category"
+            :total-cents="group.expense_cents"
+            :currency="group.currency"
+          />
+        </div>
+        <ul
+          v-if="group.income_by_category.length"
+          class="mt-4 space-y-1 text-sm"
+          data-testid="income-categories"
+        >
           <li v-for="row in group.income_by_category" :key="'i-' + row.category">
             {{ row.category }} {{ formatCents(row.amount_cents, group.currency) }}
           </li>

@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from income_expense_bot.application.query.period import DatePeriod, MADRID
-from income_expense_bot.domain.exception.ledger import InvalidCursorError
+from income_expense_bot.domain.exception.ledger import InvalidCategoryError, InvalidCursorError
+from income_expense_bot.domain.model.category import catalog_for
+from income_expense_bot.domain.model.entry_type import EntryType
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 from income_expense_bot.domain.repository.ledger_entry_repository import AbstractLedgerEntryRepository
 
@@ -36,6 +38,14 @@ def decode_cursor(cursor: str) -> tuple[datetime, str]:
     return occurred_at, entry_id
 
 
+def resolve_expense_list_category(name: str) -> str:
+    lookup = {item.casefold(): item for item in catalog_for(EntryType.EXPENSE)}
+    matched = lookup.get(name.strip().casefold())
+    if matched is None:
+        raise InvalidCategoryError(f"category is not allowed for expense: {name}")
+    return matched
+
+
 class LedgerEntryListQueryService:
     def __init__(self, repository: AbstractLedgerEntryRepository) -> None:
         self._repository = repository
@@ -46,6 +56,7 @@ class LedgerEntryListQueryService:
         limit: int | None = None,
         cursor: str | None = None,
         period: DatePeriod | None = None,
+        category: str | None = None,
     ) -> EntryPage:
         page_size = DEFAULT_PAGE_SIZE if limit is None else limit
         if page_size < 1:
@@ -54,11 +65,13 @@ class LedgerEntryListQueryService:
         after = decode_cursor(cursor) if cursor else None
         occurred_from = period.start_utc() if period is not None else None
         occurred_before = period.end_exclusive_utc() if period is not None else None
+        resolved = resolve_expense_list_category(category) if category else None
         rows = await self._repository.list_recent(
             limit=page_size + 1,
             after=after,
             occurred_from=occurred_from,
             occurred_before=occurred_before,
+            category=resolved,
         )
         has_more = len(rows) > page_size
         items = tuple(rows[:page_size])

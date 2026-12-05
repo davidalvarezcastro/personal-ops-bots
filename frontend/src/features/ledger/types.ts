@@ -113,6 +113,37 @@ export function madridYear(at: Date = new Date()): string {
   return madridYearMonth(at).slice(0, 4);
 }
 
+export function categoryFillClass(category: string, names: string[]): string {
+  if (category === "Uncategorized") {
+    return UNCATEGORIZED_FILL;
+  }
+  const others = names.filter((name) => name !== "Uncategorized");
+  const index = Math.max(0, others.indexOf(category));
+  return STACK_FILLS[index % STACK_FILLS.length] ?? "bg-[#111111]";
+}
+
+export function sharePercent(amount: number, total: number): string {
+  if (total <= 0) {
+    return "0%";
+  }
+  return `${Math.round((amount / total) * 100)}%`;
+}
+
+export function parseYearMonth(raw: string | null | undefined): string | null {
+  if (!raw || !/^\d{4}-\d{2}$/.test(raw)) {
+    return null;
+  }
+  const month = Number(raw.slice(5, 7));
+  if (month < 1 || month > 12) {
+    return null;
+  }
+  return raw;
+}
+
+export function yearBounds(year: string): { start: string; end: string } {
+  return { start: `${year}-01-01`, end: `${year}-12-31` };
+}
+
 export function occupiedYears(months: string[]): string[] {
   const years = new Set<string>();
   for (const month of months) {

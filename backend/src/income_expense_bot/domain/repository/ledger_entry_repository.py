@@ -28,6 +28,7 @@ class AbstractLedgerEntryRepository(ABC):
         after: tuple[datetime, str] | None = None,
         occurred_from: datetime | None = None,
         occurred_before: datetime | None = None,
+        category: str | None = None,
     ) -> list[LedgerEntry]: ...
 
     @abstractmethod

@@ -49,7 +49,7 @@ const emptyBalance: Balance = {
   ],
 };
 
-async function mountHome() {
+async function mountHome(path = "/") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -57,7 +57,7 @@ async function mountHome() {
       { path: "/year", component: HomePage },
     ],
   });
-  await router.push("/");
+  await router.push(path);
   await router.isReady();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return mount(HomePage, {
@@ -265,12 +265,12 @@ describe("HomePage", () => {
     expect(labels.some((text) => text.includes("B 0"))).toBe(true);
     expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(12);
     expect(wrapper.find('a[href="/entries"]').exists()).toBe(false);
-    const edits = wrapper.findAll('[data-testid="edit"]');
-    const lastEdit = edits.at(-1);
-    if (!lastEdit) {
-      throw new Error("expected at least one edit control");
+    const rows = wrapper.findAll('[data-testid="entry-row"]');
+    const lastRow = rows.at(-1);
+    if (!lastRow) {
+      throw new Error("expected at least one entry row");
     }
-    await lastEdit.trigger("click");
+    await lastRow.trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="edit-sheet"]').exists()).toBe(true);
   });
@@ -298,8 +298,7 @@ describe("HomePage", () => {
     });
     const wrapper = await mountHome();
     await flushPromises();
-    expect(wrapper.get('[data-testid="edit"]').classes()).toContain("cursor-pointer");
-    expect(wrapper.get('[data-testid="delete"]').classes()).toContain("cursor-pointer");
+    expect(wrapper.get('[data-testid="entry-row"]').classes()).toContain("cursor-pointer");
   });
 
   it("saves a grocery expense from the capture sheet", async () => {
@@ -417,7 +416,7 @@ describe("HomePage", () => {
     });
     const wrapper = await mountHome();
     await flushPromises();
-    await wrapper.get('[data-testid="edit"]').trigger("click");
+    await wrapper.get('[data-testid="entry-row"]').trigger("click");
     await flushPromises();
     await wrapper.get('[data-testid="edit-category"]').setValue("Transport");
     await wrapper.get('[data-testid="edit-sheet"]').get("form").trigger("submit");
@@ -480,7 +479,7 @@ describe("HomePage", () => {
     await picker.setValue("2026-10");
     await picker.trigger("change");
     await flushPromises();
-    await wrapper.get('[data-testid="edit"]').trigger("click");
+    await wrapper.get('[data-testid="entry-row"]').trigger("click");
     await flushPromises();
     await wrapper.get('[data-testid="edit-payee"]').setValue("Mercadillo Navidad");
     await wrapper.get('[data-testid="edit-notes"]').setValue("Panetone y Trenza");
@@ -502,9 +501,69 @@ describe("HomePage", () => {
     });
     const wrapper = await mountHome();
     await flushPromises();
-    await wrapper.get('[data-testid="delete"]').trigger("click");
+    await wrapper.get('[data-testid="entry-row"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="edit-delete"]').trigger("click");
     await wrapper.get('[data-testid="confirm-delete-yes"]').trigger("click");
     await flushPromises();
     expect(api.deleteEntry).toHaveBeenCalledWith("1");
+  });
+
+  it("opens November from the month query", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-11"] });
+    vi.mocked(api.fetchBalance).mockImplementation(async (start) => {
+      if (start === "2026-11-01") {
+        return { ...emptyBalance, start: "2026-11-01", end: "2026-11-30" };
+      }
+      return emptyBalance;
+    });
+    vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
+      if (start === "2026-11-01") {
+        return { items: [entry({ id: "n", payee: "Nov Shop" })], next_cursor: null };
+      }
+      return { items: [entry({ id: "d", payee: "Dec Shop" })], next_cursor: null };
+    });
+    const wrapper = await mountHome("/?month=2026-11");
+    await flushPromises();
+    expect(wrapper.text()).toContain("November 2026");
+    expect(wrapper.text()).toContain("Nov Shop");
+  });
+
+  it("defaults to the current month when the query is invalid", async () => {
+    const wrapper = await mountHome("/?month=not-a-month");
+    await flushPromises();
+    expect(wrapper.text()).toContain("December 2026");
+  });
+
+  it("lists expense shares under expense and salary under income", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [entry({ id: "1", payee: "Shop" })],
+      next_cursor: null,
+    });
+    vi.mocked(api.fetchBalance).mockResolvedValue({
+      start: "2026-11-01",
+      end: "2026-11-30",
+      currencies: [
+        {
+          currency: "EUR",
+          income_cents: 180000,
+          expense_cents: 1500,
+          net_cents: 178500,
+          expense_by_category: [
+            { category: "Groceries", amount_cents: 1000 },
+            { category: "Transport", amount_cents: 500 },
+          ],
+          income_by_category: [{ category: "Salary", amount_cents: 180000 }],
+        },
+      ],
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    const expenses = wrapper.get('[data-testid="expense-categories"]').text();
+    expect(expenses).toContain("Groceries");
+    expect(expenses).toContain("Transport");
+    expect(expenses).not.toContain("Salary");
+    expect(wrapper.get('[data-testid="income-categories"]').text()).toContain("Salary");
+    expect(wrapper.get('[data-testid="income-categories"]').text()).not.toContain("Groceries");
   });
 });

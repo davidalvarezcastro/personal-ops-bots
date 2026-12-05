@@ -3,8 +3,11 @@ from zoneinfo import ZoneInfo
 
 from tests.unit.application.fakes import InMemoryLedgerEntryRepository
 
+import pytest
+
 from income_expense_bot.application.query.entries import LedgerEntryListQueryService, OccupiedMonthsQueryService
 from income_expense_bot.application.query.period import DatePeriod
+from income_expense_bot.domain.exception.ledger import InvalidCategoryError
 from income_expense_bot.domain.model.entry_type import EntryType, PaymentMethod
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 from income_expense_bot.domain.model.money import Money
@@ -91,6 +94,55 @@ async def test_omitted_period_is_all_time() -> None:
     await repo.add(_expense(2, occurred_at=datetime(2026, 12, 2, 12, tzinfo=ZoneInfo("Europe/Madrid"))))
     page = await LedgerEntryListQueryService(repo).get()
     assert {item.payee for item in page.items} == {"Shop 1", "Shop 2"}
+
+
+async def test_category_filter_keeps_year_groceries() -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(
+        LedgerEntry.record_expense(
+            money=Money(cents=100),
+            payee="G26",
+            category="Groceries",
+            occurred_at=datetime(2026, 3, 10, 12, tzinfo=madrid),
+        )
+    )
+    await repo.add(
+        LedgerEntry.record_expense(
+            money=Money(cents=100),
+            payee="T26",
+            category="Transport",
+            occurred_at=datetime(2026, 4, 10, 12, tzinfo=madrid),
+        )
+    )
+    await repo.add(
+        LedgerEntry.record_expense(
+            money=Money(cents=100),
+            payee="G25",
+            category="Groceries",
+            occurred_at=datetime(2025, 3, 10, 12, tzinfo=madrid),
+        )
+    )
+    await repo.add(
+        LedgerEntry.record_income(
+            money=Money(cents=180000),
+            payee="Job",
+            category="Salary",
+            occurred_at=datetime(2026, 3, 10, 12, tzinfo=madrid),
+        )
+    )
+    page = await LedgerEntryListQueryService(repo).get(
+        period=DatePeriod(start=datetime(2026, 1, 1).date(), end=datetime(2026, 12, 31).date()),
+        category="Groceries",
+    )
+    assert [item.payee for item in page.items] == ["G26"]
+
+
+async def test_unknown_list_category_never_queries() -> None:
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(_expense(1))
+    with pytest.raises(InvalidCategoryError):
+        await LedgerEntryListQueryService(repo).get(category="NotACatalog")
 
 
 async def test_occupied_months_skip_empty_and_transfers() -> None:

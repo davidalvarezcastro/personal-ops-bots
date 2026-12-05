@@ -1,23 +1,34 @@
 <script setup lang="ts">
-import { useQuery } from "@tanstack/vue-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 
-import { fetchEntryMonths, fetchExpenseYear } from "./api";
+import { deleteEntry, fetchCategories, fetchEntries, fetchEntryMonths, fetchExpenseYear, patchEntry } from "./api";
+import CategoryShareList from "./CategoryShareList.vue";
+import EditSheet from "./EditSheet.vue";
+import EntryRow from "./EntryRow.vue";
 import LedgerNav from "./LedgerNav.vue";
 import {
   MONTH_TICKS,
-  STACK_FILLS,
-  UNCATEGORIZED_FILL,
+  categoryFillClass,
   formatCents,
   madridYear,
   madridYearMonth,
   occupiedYears,
+  yearBounds,
   type CategoryTotal,
   type CurrencyExpenseYear,
+  type LedgerEntry,
 } from "./types";
 
+const router = useRouter();
+const queryClient = useQueryClient();
 const selectedYear = ref(madridYear());
 const yearInput = ref<HTMLInputElement | null>(null);
+const categoryFilter = ref<string | null>(null);
+const extraCategoryEntries = ref<LedgerEntry[]>([]);
+const editing = ref<LedgerEntry | null>(null);
+const pendingDelete = ref<LedgerEntry | null>(null);
 
 const monthsQuery = useQuery({
   queryKey: ["entry-months"],
@@ -29,14 +40,45 @@ const yearQuery = useQuery({
 });
 
 const occupied = computed(() => occupiedYears(monthsQuery.data.value?.months ?? []));
-const canPrev = computed(() => occupied.value.includes(String(Number(selectedYear.value) - 1)));
+const previousYear = computed(() => String(Number(selectedYear.value) - 1));
+const canPrev = computed(() => occupied.value.includes(previousYear.value));
 const canNext = computed(() => occupied.value.includes(String(Number(selectedYear.value) + 1)));
 const currencies = computed(() => yearQuery.data.value?.currencies ?? []);
 const isYearPending = computed(() => yearQuery.isPending.value);
 const showNoData = computed(() => !isYearPending.value && currencies.value.length === 0);
 
+const priorYearQuery = useQuery({
+  queryKey: computed(() => ["expense-year", previousYear.value]),
+  queryFn: () => fetchExpenseYear(previousYear.value),
+  enabled: () => occupied.value.includes(previousYear.value),
+});
+
+const bounds = computed(() => yearBounds(selectedYear.value));
+const categoryQuery = useQuery({
+  queryKey: computed(() => ["entries", selectedYear.value, categoryFilter.value]),
+  queryFn: () => fetchEntries(null, 8, bounds.value.start, bounds.value.end, categoryFilter.value ?? undefined),
+  enabled: computed(() => categoryFilter.value !== null),
+});
+const editCategories = useQuery({
+  queryKey: ["categories", computed(() => editing.value?.type)],
+  queryFn: () => fetchCategories(editing.value?.type ?? "expense"),
+  enabled: computed(() => editing.value !== null),
+});
+
+const categoryRows = computed(() => [...(categoryQuery.data.value?.items ?? []), ...extraCategoryEntries.value]);
+const categoryNext = computed(() => categoryQuery.data.value?.next_cursor ?? null);
+const editCategoryList = computed(() => editCategories.data.value?.categories ?? ["Uncategorized"]);
+
+function priorExpense(currency: string): number | null {
+  if (!canPrev.value) {
+    return null;
+  }
+  const group = priorYearQuery.data.value?.currencies.find((item) => item.currency === currency);
+  return group?.expense_cents ?? null;
+}
+
 function goPrev() {
-  selectedYear.value = String(Number(selectedYear.value) - 1);
+  selectedYear.value = previousYear.value;
 }
 
 function goNext() {
@@ -59,6 +101,60 @@ function onPick(event: Event) {
   }
 }
 
+function openMonth(yearMonth: string) {
+  void router.push({ path: "/", query: { month: yearMonth } });
+}
+
+function openCategory(category: string) {
+  extraCategoryEntries.value = [];
+  categoryFilter.value = category;
+}
+
+function closeCategory() {
+  categoryFilter.value = null;
+  extraCategoryEntries.value = [];
+  editing.value = null;
+}
+
+async function loadMoreCategory() {
+  const cursor = categoryNext.value;
+  const category = categoryFilter.value;
+  if (!cursor || !category) {
+    return;
+  }
+  const page = await fetchEntries(cursor, 8, bounds.value.start, bounds.value.end, category);
+  extraCategoryEntries.value = [...extraCategoryEntries.value, ...page.items];
+  await queryClient.setQueryData(["entries", selectedYear.value, category], {
+    items: categoryQuery.data.value?.items ?? [],
+    next_cursor: page.next_cursor,
+  });
+}
+
+function invalidate() {
+  extraCategoryEntries.value = [];
+  void queryClient.invalidateQueries({ queryKey: ["expense-year"] });
+  void queryClient.invalidateQueries({ queryKey: ["entries"] });
+  void queryClient.invalidateQueries({ queryKey: ["entry-months"] });
+}
+
+const editMutation = useMutation({
+  mutationFn: (payload: { category: string; payee: string; notes: string }) =>
+    patchEntry(editing.value!.id, payload),
+  onSuccess: () => {
+    editing.value = null;
+    invalidate();
+  },
+});
+
+const deleteMutation = useMutation({
+  mutationFn: (id: string) => deleteEntry(id),
+  onSuccess: () => {
+    pendingDelete.value = null;
+    editing.value = null;
+    invalidate();
+  },
+});
+
 function maxMonth(group: CurrencyExpenseYear): number {
   return Math.max(1, ...group.months.map((bucket) => bucket.expense_cents));
 }
@@ -68,13 +164,7 @@ function stackCategories(group: CurrencyExpenseYear): string[] {
 }
 
 function fillFor(category: string, group: CurrencyExpenseYear): string {
-  if (category === "Uncategorized") {
-    return UNCATEGORIZED_FILL;
-  }
-  const others = stackCategories(group).filter((name) => name !== "Uncategorized");
-  const index = Math.max(0, others.indexOf(category));
-  const fill = STACK_FILLS[index % STACK_FILLS.length];
-  return fill ?? "bg-[#111111]";
+  return categoryFillClass(category, stackCategories(group));
 }
 
 function isCurrentMonth(bucketMonth: string): boolean {
@@ -95,13 +185,6 @@ function sliceHeight(amount: number, monthTotal: number): string {
 
 function monthHeight(amount: number, peak: number): string {
   return `${(amount / peak) * 100}%`;
-}
-
-function share(amount: number, total: number): string {
-  if (total <= 0) {
-    return "0%";
-  }
-  return `${Math.round((amount / total) * 100)}%`;
 }
 
 function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { category: string; amount: number }[] {
@@ -170,11 +253,14 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
     >
       <p class="text-xs uppercase tracking-[0.2em]">{{ group.currency }}</p>
       <div class="mt-6 flex h-52 items-stretch gap-[3px]" data-testid="year-chart">
-        <div
+        <button
           v-for="bucket in group.months"
           :key="bucket.month"
-          class="relative flex min-w-0 flex-1 flex-col justify-end"
+          type="button"
+          class="relative flex min-w-0 flex-1 cursor-pointer flex-col justify-end"
           :title="monthTitle(group, bucket)"
+          :data-testid="'year-month-' + bucket.month"
+          @click="openMonth(bucket.month)"
         >
           <div
             class="absolute inset-0 rounded-sm"
@@ -185,14 +271,14 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
             :style="{ height: monthHeight(bucket.expense_cents, maxMonth(group)) }"
           >
             <div
-              v-for="(slice, index) in slicesForMonth(group, bucket.expense_by_category)"
+              v-for="slice in slicesForMonth(group, bucket.expense_by_category)"
               :key="slice.category"
               v-show="slice.amount > 0"
               :class="fillFor(slice.category, group)"
               :style="{ height: sliceHeight(slice.amount, bucket.expense_cents) }"
             />
           </div>
-        </div>
+        </button>
       </div>
       <div class="mt-2 flex justify-between text-[10px] uppercase tracking-widest">
         <span
@@ -202,7 +288,7 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
         >{{ tick }}</span>
       </div>
       <ul class="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-[11px] uppercase tracking-widest" data-testid="year-legend">
-        <li v-for="(name, index) in stackCategories(group)" :key="name" class="flex items-center gap-2">
+        <li v-for="name in stackCategories(group)" :key="name" class="flex items-center gap-2">
           <span class="inline-block h-2.5 w-2.5 rounded-sm" :class="fillFor(name, group)" />
           {{ name }}
         </li>
@@ -213,26 +299,76 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
       <p class="mt-2 text-4xl font-normal tracking-tight" data-testid="year-expense">
         {{ formatCents(group.expense_cents, group.currency) }}
       </p>
-      <ul class="mt-6 space-y-3 text-sm" data-testid="year-categories">
-        <li v-for="(row, index) in group.expense_by_category" :key="row.category">
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="flex min-w-0 items-center gap-2">
-              <span class="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" :class="fillFor(row.category, group)" />
-              <span class="truncate">{{ row.category }}</span>
-            </span>
-            <span class="shrink-0 tabular-nums text-black/70">
-              {{ formatCents(row.amount_cents, group.currency) }} · {{ share(row.amount_cents, group.expense_cents) }}
-            </span>
-          </div>
-          <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-black/10">
-            <div
-              class="h-full rounded-full"
-              :class="fillFor(row.category, group)"
-              :style="{ width: share(row.amount_cents, group.expense_cents) }"
-            />
-          </div>
-        </li>
-      </ul>
+      <p
+        v-if="priorExpense(group.currency) !== null"
+        class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        data-testid="year-prior"
+      >
+        {{ previousYear }} · {{ formatCents(priorExpense(group.currency) ?? 0, group.currency) }}
+      </p>
+      <div data-testid="year-categories">
+        <CategoryShareList
+          :rows="group.expense_by_category"
+          :total-cents="group.expense_cents"
+          :currency="group.currency"
+          clickable
+          @select="openCategory"
+        />
+      </div>
     </article>
+    <div
+      v-if="categoryFilter"
+      class="fixed inset-0 z-10 flex items-end bg-black/40"
+      data-testid="year-category-sheet"
+    >
+      <div class="max-h-[80vh] w-full overflow-y-auto border-t border-black bg-white p-6">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-medium uppercase tracking-[0.25em]">{{ categoryFilter }}</h2>
+          <button type="button" class="cursor-pointer text-xs uppercase tracking-widest" data-testid="close-category" @click="closeCategory">
+            Close
+          </button>
+        </div>
+        <ul class="mt-4 divide-y divide-black/10" data-testid="year-category-list">
+          <EntryRow
+            v-for="entry in categoryRows"
+            :key="entry.id"
+            :entry="entry"
+            @edit="editing = entry"
+          />
+        </ul>
+        <button
+          v-if="categoryNext"
+          type="button"
+          class="mt-6 w-full cursor-pointer border border-black py-3 text-xs uppercase tracking-[0.2em]"
+          data-testid="year-see-more"
+          @click="loadMoreCategory"
+        >
+          See more
+        </button>
+      </div>
+    </div>
+    <EditSheet
+      :entry="editing"
+      :categories="editCategoryList"
+      @close="editing = null"
+      @save="editMutation.mutate"
+      @remove="pendingDelete = editing"
+    />
+    <div v-if="pendingDelete" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40" data-testid="confirm-delete">
+      <div class="w-full max-w-sm border border-black bg-white p-6">
+        <p class="text-sm">Delete {{ pendingDelete.payee }}?</p>
+        <div class="mt-6 flex gap-3">
+          <button type="button" class="flex-1 cursor-pointer border border-black py-2 text-xs uppercase tracking-widest" @click="pendingDelete = null">Cancel</button>
+          <button
+            type="button"
+            class="flex-1 cursor-pointer bg-black py-2 text-xs uppercase tracking-widest text-white"
+            data-testid="confirm-delete-yes"
+            @click="deleteMutation.mutate(pendingDelete.id)"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>

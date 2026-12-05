@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import { createEntry, deleteEntry, fetchBalance, fetchCategories, fetchEntries, fetchEntryMonths, patchEntry } from "./api";
 import LedgerNav from "./LedgerNav.vue";
@@ -13,17 +14,26 @@ import {
   madridDate,
   madridYearMonth,
   monthBounds,
+  parseYearMonth,
   shiftMonth,
   type EntryType,
   type LedgerEntry,
 } from "./types";
 
+const route = useRoute();
+const router = useRouter();
 const queryClient = useQueryClient();
 const captureType = ref<EntryType | null>(null);
 const editing = ref<LedgerEntry | null>(null);
 const pendingDelete = ref<LedgerEntry | null>(null);
-const selectedMonth = ref(madridYearMonth());
+const selectedMonth = computed(
+  () => parseYearMonth(typeof route.query.month === "string" ? route.query.month : null) ?? madridYearMonth(),
+);
 const extraEntries = ref<LedgerEntry[]>([]);
+
+function setMonth(yearMonth: string) {
+  void router.replace({ path: "/", query: { month: yearMonth } });
+}
 
 watch(selectedMonth, () => {
   extraEntries.value = [];
@@ -85,11 +95,11 @@ function invalidate() {
 }
 
 function goPrev() {
-  selectedMonth.value = shiftMonth(selectedMonth.value, -1);
+  setMonth(shiftMonth(selectedMonth.value, -1));
 }
 
 function goNext() {
-  selectedMonth.value = shiftMonth(selectedMonth.value, 1);
+  setMonth(shiftMonth(selectedMonth.value, 1));
 }
 
 const saveMutation = useMutation({
@@ -112,7 +122,7 @@ const saveMutation = useMutation({
     }),
   onSuccess: (created) => {
     captureType.value = null;
-    selectedMonth.value = madridYearMonth(new Date(created.occurred_at));
+    setMonth(madridYearMonth(new Date(created.occurred_at)));
     invalidate();
   },
 });
@@ -130,6 +140,7 @@ const deleteMutation = useMutation({
   mutationFn: (id: string) => deleteEntry(id),
   onSuccess: () => {
     pendingDelete.value = null;
+    editing.value = null;
     invalidate();
   },
 });
@@ -145,7 +156,7 @@ const deleteMutation = useMutation({
       :empty="showNoData"
       @prev="goPrev"
       @next="goNext"
-      @pick="selectedMonth = $event"
+      @pick="setMonth($event)"
     />
     <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No hay datos</p>
     <p v-else-if="isBalancePending" class="text-sm uppercase tracking-widest">Loading</p>
@@ -157,7 +168,6 @@ const deleteMutation = useMutation({
           :key="entry.id"
           :entry="entry"
           @edit="editing = entry"
-          @remove="pendingDelete = entry"
         />
       </ul>
       <button
@@ -202,6 +212,7 @@ const deleteMutation = useMutation({
       :categories="editCategoryList"
       @close="editing = null"
       @save="editMutation.mutate"
+      @remove="pendingDelete = editing"
     />
     <div v-if="pendingDelete" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40" data-testid="confirm-delete">
       <div class="w-full max-w-sm border border-black bg-white p-6">
