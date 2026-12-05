@@ -1,0 +1,17 @@
+---
+description: Run the same Vue type-check Docker uses after frontend source changes
+globs: frontend/**/*.{ts,vue}
+alwaysApply: false
+---
+
+# Frontend type-check (Docker image)
+
+The GHCR image runs `pnpm build`, which is `vue-tsc --noEmit -p tsconfig.app.json && vite build`. Vitest does **not** run this. Indexed access (`arr[i]`, `split().map(Number)`) often fails here under strict TypeScript even when tests pass.
+
+After changing app Vue/TS (not only specs):
+
+1. From `frontend/`, run `pnpm type-check` (same `vue-tsc` as Docker).
+2. Then `pnpm test` if behavior changed.
+3. Do not mark frontend work done until type-check passes.
+
+`tsconfig.app.json` excludes `src/**/*.spec.ts`. Spec-only TS errors will not fail the image; app code will.
