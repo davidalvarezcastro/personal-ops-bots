@@ -81,15 +81,19 @@ export function madridYearMonth(at: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+function yearMonthParts(yearMonth: string): { year: number; month: number } {
+  return { year: Number(yearMonth.slice(0, 4)), month: Number(yearMonth.slice(5, 7)) };
+}
+
 export function monthBounds(yearMonth: string): { start: string; end: string } {
-  const [year, month] = yearMonth.split("-").map(Number);
+  const { year, month } = yearMonthParts(yearMonth);
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const pad = (value: number) => String(value).padStart(2, "0");
   return { start: `${year}-${pad(month)}-01`, end: `${year}-${pad(month)}-${pad(last)}` };
 }
 
 export function shiftMonth(yearMonth: string, delta: number): string {
-  const [year, month] = yearMonth.split("-").map(Number);
+  const { year, month } = yearMonthParts(yearMonth);
   const date = new Date(Date.UTC(year, month - 1 + delta, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
