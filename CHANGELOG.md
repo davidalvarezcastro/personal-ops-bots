@@ -10,6 +10,18 @@ and the GitHub Release use that same number.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
+### Added
+
+- Year insights: HOME/YEAR strip, stacked expense-by-category chart, and a range summary.
+- Web capture date so an expense can land on a past Madrid day; month lists follow `occurred_at`.
+- `created_at` on entries (Telegram still records it equal to occurrence).
+
+### Changed
+
+- After a web create, home stays on the occurrence month instead of jumping to today.
+
 ## [1.0.0] - 2026-12-05
 
 First tagged release of the income/expense bot and ledger web, as running on the home Pi.
@@ -37,5 +49,6 @@ First tagged release of the income/expense bot and ledger web, as running on the
 - Docker `pnpm build` type-check (`vue-tsc`) for list/spec and year-month parsing.
 - Web process start via `python -m uvicorn` when `uvicorn` is not on `PATH`.
 
-[Unreleased]: https://github.com/davidalvarezcastro/personal-ops-bots/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/davidalvarezcastro/personal-ops-bots/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.1.0
 [1.0.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.0.0
