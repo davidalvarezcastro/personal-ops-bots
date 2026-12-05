@@ -23,3 +23,8 @@ def test_readme_documents_ghcr_manual_release() -> None:
     assert "last resort" in text.lower()
     assert image in text
     assert f"image: {image}:latest" in compose
+    assert "income-expense-web" in compose
+    assert "http://<pi-ip>:8080" in text
+    assert "Wi-Fi" in text
+    assert "Do not port-forward 8080" in text
+    assert "LAN-only" in text

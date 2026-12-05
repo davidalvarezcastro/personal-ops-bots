@@ -1,6 +1,10 @@
 import type { Balance, EntryPage, EntryType, LedgerEntry } from "./types";
 
-const base = () => import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
+export function resolveApiBase(value: string | undefined): string {
+  return value?.trim() ?? "";
+}
+
+const base = () => resolveApiBase(import.meta.env.VITE_API_BASE_URL);
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${base()}${path}`, {

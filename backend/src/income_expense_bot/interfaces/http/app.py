@@ -4,12 +4,14 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from income_expense_bot.application.commands import (
     ChangeEntryCategoryCommand,
@@ -60,6 +62,13 @@ from income_expense_bot.interfaces.http.schemas import (
 def _cors_origins() -> list[str]:
     raw = os.getenv("CORS_ORIGINS", "http://localhost:5173")
     return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def _static_dir() -> Path | None:
+    root = Path(os.getenv("LEDGER_STATIC_DIR", "/app/static"))
+    if (root / "index.html").is_file():
+        return root
+    return None
 
 
 def _madrid_today() -> datetime:
@@ -211,6 +220,25 @@ def create_app(config: Config | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="type must be expense or income") from exc
         return {"type": entry_type.value, "categories": list(catalog_for(entry_type))}
+
+    static_root = _static_dir()
+    if static_root is not None:
+        assets = static_root / "assets"
+        if assets.is_dir():
+            application.mount("/assets", StaticFiles(directory=assets), name="spa-assets")
+
+        @application.get("/")
+        async def spa_index() -> FileResponse:
+            return FileResponse(static_root / "index.html")
+
+        @application.get("/{full_path:path}")
+        async def spa_fallback(full_path: str) -> FileResponse:
+            if full_path == "api" or full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="not found")
+            candidate = static_root / full_path
+            if candidate.is_file() and candidate.resolve().is_relative_to(static_root.resolve()):
+                return FileResponse(candidate)
+            return FileResponse(static_root / "index.html")
 
     return application
 

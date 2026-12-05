@@ -7,7 +7,8 @@ backend/.venv
 .env.*
 !.env.example
 data/
-frontend/
+frontend/node_modules
+frontend/dist
 backend/tests
 openspec/
 **/__pycache__/

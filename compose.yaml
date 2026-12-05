@@ -1,6 +1,7 @@
 services:
   income-expense-bot:
     image: ghcr.io/davidalvarezcastro/income-expense-bot:latest
+    build: .
     env_file:
       - path: .env
         required: false
@@ -12,6 +13,39 @@ services:
     user: "1000:1000"
     restart: unless-stopped
     mem_limit: 384m
+    cpus: "1.0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  income-expense-web:
+    image: ghcr.io/davidalvarezcastro/income-expense-bot:latest
+    build: .
+    command:
+      - python
+      - -m
+      - uvicorn
+      - income_expense_bot.interfaces.http.app:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LEDGER_SQLITE_PATH: /data/ledger.sqlite
+      LOG_FORMAT: json
+      LEDGER_STATIC_DIR: /app/static
+    volumes:
+      - ./data:/data
+    ports:
+      - "8080:8000"
+    user: "1000:1000"
+    restart: unless-stopped
+    mem_limit: 192m
     cpus: "1.0"
     logging:
       driver: json-file

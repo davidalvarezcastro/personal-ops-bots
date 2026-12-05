@@ -8,7 +8,9 @@ def test_dockerignore_excludes_secrets_and_data() -> None:
     assert ".env" in text
     assert "data/" in text
     assert "backend/tests" in text
-    assert "frontend/" in text
+    assert not any(line.strip() == "frontend/" for line in text.splitlines())
+    assert "frontend/node_modules" in text
+    assert "frontend/dist" in text
     assert "openspec/" in text
 
 
@@ -19,7 +21,12 @@ def test_dockerfile_does_not_copy_env() -> None:
     assert "python:3.12-slim" in text
     assert "income_expense_bot" in text
     assert "LEDGER_SQLITE_PATH=/data/ledger.sqlite" in text
+    assert "LEDGER_STATIC_DIR=/app/static" in text
     assert "LOG_FORMAT=json" in text
+    assert "node:22-bookworm-slim" in text
+    assert "VITE_API_BASE_URL=" in text
+    assert "pnpm build" in text
+    assert "COPY --from=frontend /web/dist /app/static" in text
     assert "--uid 1000" in text
     assert "--gid 1000" in text
 
@@ -32,13 +39,23 @@ def test_data_sqlite_is_gitignored() -> None:
 
 def test_compose_uses_ghcr_and_is_unexposed() -> None:
     text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    assert "income-expense-bot:" in text
-    assert "image: ghcr.io/davidalvarezcastro/income-expense-bot:latest" in text
-    assert "build:" not in text
-    assert "ports:" not in text
+    bot, _, web = text.partition("income-expense-web:")
+    assert "income-expense-bot:" in bot
+    assert "image: ghcr.io/davidalvarezcastro/income-expense-bot:latest" in bot
+    assert "image: ghcr.io/davidalvarezcastro/income-expense-bot:latest" in web
+    assert "build:" in bot
+    assert "build:" in web
+    assert "ports:" not in bot
+    assert '"8080:8000"' in web
+    assert "0.0.0.0" in web
+    assert "python" in web
+    assert "-m" in web
+    assert "uvicorn" in web
+    assert "mem_limit: 192m" in web
     assert "restart: unless-stopped" in text
-    assert "mem_limit: 384m" in text
-    assert "./data:/data" in text
+    assert "mem_limit: 384m" in bot
+    assert "./data:/data" in bot
+    assert "./data:/data" in web
     assert "user: \"1000:1000\"" in text
     assert ".env" in text
     assert "LEDGER_SQLITE_PATH: /data/ledger.sqlite" in text
