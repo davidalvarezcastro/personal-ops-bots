@@ -41,7 +41,7 @@ The system SHALL provide exactly one control on home that loads older movements 
 - **THEN** the operator remains on home and edit and delete remain available on every visible row
 
 ### Requirement: Operator can record expense and income from forms
-The system SHALL provide distinct expense and income capture flows. Each MUST collect amount, optional currency (default EUR), payee or source, optional notes, and an optional category from that type's catalog. On success the new entry MUST appear in the recent list and the month summary MUST include it in that currency's totals. Notes MUST be optional; omitted notes MUST store empty. After a successful create, home MUST show the current calendar month so the new occurrence is in view.
+The system SHALL provide distinct expense and income capture flows. Each MUST collect amount, optional currency (default EUR), payee or source, optional notes, an occurrence calendar date, and an optional category from that type's catalog. On success the new entry MUST appear in the recent list of its occurrence month and the month summary MUST include it in that currency's totals. Notes MUST be optional; omitted notes MUST store empty. After a successful create, home MUST show the occurrence month of that entry.
 
 #### Scenario: Save grocery expense
 - **WHEN** the operator opens expense capture, enters `12,50`, payee `Mercadona`, category `Groceries`, leaves currency as EUR, and saves
@@ -55,10 +55,28 @@ The system SHALL provide distinct expense and income capture flows. Each MUST co
 - **WHEN** the operator opens expense capture, enters amount `45.8`, payee `Mercadillo Navidad`, notes `Panetone y Trenza`, and saves
 - **THEN** home lists that expense with payee `Mercadillo Navidad` and notes `Panetone y Trenza`
 
-#### Scenario: Create from a past month returns to current month
+#### Scenario: Create from a past month keeps that month
 - **GIVEN** home is showing October 2026 during December 2026
-- **WHEN** the operator records a new expense
-- **THEN** the visible period is December 2026 and that expense is in the list
+- **WHEN** the operator records a new expense with occurrence in October 2026
+- **THEN** the visible period is October 2026 and that expense is in the list
+
+### Requirement: Capture form offers an occurrence date
+Expense and income capture MUST show a date control for occurrence in `Europe/Madrid`. When home is the current calendar month, the default MUST be today. When home is another month, the default MUST be the first day of that visible month. The operator MUST be able to pick another day that is today or earlier. A future day MUST NOT be submitted as a successful create.
+
+#### Scenario: Default today on current month
+- **GIVEN** home shows December 2026 and today is 6 December 2026
+- **WHEN** the operator opens expense capture
+- **THEN** the occurrence date is 6 December 2026
+
+#### Scenario: Default first of a past month
+- **GIVEN** home shows October 2026 during December 2026
+- **WHEN** the operator opens expense capture
+- **THEN** the occurrence date is 1 October 2026
+
+#### Scenario: Backdated save
+- **GIVEN** home shows December 2026
+- **WHEN** the operator sets occurrence to 15 October 2026 and saves an expense
+- **THEN** home shows October 2026 and the new row’s occurrence date is 15 October 2026
 
 ### Requirement: Operator can edit and delete a listed entry
 From a listed entry the operator SHALL be able to change its category, payee or source, and notes, and SHALL be able to delete it after confirmation. After delete the entry MUST disappear from the list and from the month summary. Edit and delete MUST work on every row currently shown on home, including rows loaded through the longer-list control. Saving an edit MUST NOT move the row to another month.

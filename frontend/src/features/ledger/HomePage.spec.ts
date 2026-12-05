@@ -28,6 +28,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     notes: "",
     payment_method: "card",
     occurred_at: "2026-11-07T10:00:00+00:00",
+    created_at: "2026-11-07T10:00:00+00:00",
     updated_at: "2026-11-07T10:00:00+00:00",
     ...partial,
   };
@@ -182,32 +183,50 @@ describe("HomePage", () => {
     expect(wrapper.text()).toContain("Oct Shop");
   });
 
-  it("returns to the current month after create from October", async () => {
+  it("defaults occurrence to today on the current month", async () => {
+    const wrapper = await mountHome();
+    await flushPromises();
+    await wrapper.get('[data-testid="add-expense"]').trigger("click");
+    await flushPromises();
+    const dateInput = wrapper.get('[data-testid="occurred-at"]');
+    expect((dateInput.element as HTMLInputElement).value).toBe("2026-12-05");
+    expect(dateInput.attributes("max")).toBe("2026-12-05");
+  });
+
+  it("defaults occurrence to the first of a past month and stays there after save", async () => {
     vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-12", "2026-10"] });
+    vi.mocked(api.createEntry).mockResolvedValue(
+      entry({
+        id: "new",
+        payee: "Mercadona",
+        category: "Groceries",
+        amount_cents: 1250,
+        occurred_at: "2026-10-01T11:00:00+00:00",
+      }),
+    );
     vi.mocked(api.fetchBalance).mockImplementation(async (start) => {
       if (start === "2026-10-01") {
         return { ...emptyBalance, start: "2026-10-01", end: "2026-10-31" };
       }
-      return {
-        ...emptyBalance,
-        currencies: [
-          {
-            ...emptyBalance.currencies[0],
-            expense_cents: 1250,
-            net_cents: -1250,
-            expense_by_category: [{ category: "Groceries", amount_cents: 1250 }],
-          },
-        ],
-      };
+      return emptyBalance;
     });
     vi.mocked(api.fetchEntries).mockImplementation(async (_cursor, _limit, start) => {
       if (start === "2026-10-01") {
-        return { items: [entry({ id: "o", payee: "Oct Shop" })], next_cursor: null };
+        return {
+          items: [
+            entry({ id: "o", payee: "Oct Shop" }),
+            entry({
+              id: "new",
+              payee: "Mercadona",
+              category: "Groceries",
+              amount_cents: 1250,
+              occurred_at: "2026-10-01T11:00:00+00:00",
+            }),
+          ],
+          next_cursor: null,
+        };
       }
-      return {
-        items: [entry({ id: "new", payee: "Mercadona", category: "Groceries", amount_cents: 1250 })],
-        next_cursor: null,
-      };
+      return { items: [entry({ id: "d", payee: "Dec Shop" })], next_cursor: null };
     });
     const wrapper = await mountHome();
     await flushPromises();
@@ -218,12 +237,16 @@ describe("HomePage", () => {
     await wrapper.get('[data-testid="add-expense"]').trigger("click");
     await flushPromises();
     const sheet = wrapper.getComponent(CaptureSheet);
+    expect((sheet.get('[data-testid="occurred-at"]').element as HTMLInputElement).value).toBe("2026-10-01");
     await sheet.get('[data-testid="amount"]').setValue("12,50");
     await sheet.get('[data-testid="payee"]').setValue("Mercadona");
     await sheet.get('[data-testid="category"]').setValue("Groceries");
     await sheet.get("form").trigger("submit");
     await flushPromises();
-    expect(wrapper.text()).toContain("December 2026");
+    expect(api.createEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ occurred_at: "2026-10-01", payee: "Mercadona" }),
+    );
+    expect(wrapper.text()).toContain("October 2026");
     expect(wrapper.text()).toContain("Mercadona");
   });
 
@@ -297,6 +320,7 @@ describe("HomePage", () => {
       notes: "",
       category: "Groceries",
       currency: "EUR",
+      occurred_at: "2026-12-05",
     });
   });
 
@@ -331,6 +355,7 @@ describe("HomePage", () => {
       notes: "Panetone y Trenza",
       category: "Uncategorized",
       currency: "EUR",
+      occurred_at: "2026-12-05",
     });
   });
 

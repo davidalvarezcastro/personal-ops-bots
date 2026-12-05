@@ -8,7 +8,15 @@ import CaptureSheet from "./CaptureSheet.vue";
 import EditSheet from "./EditSheet.vue";
 import EntryRow from "./EntryRow.vue";
 import MonthSummary from "./MonthSummary.vue";
-import { madridYearMonth, monthBounds, shiftMonth, type EntryType, type LedgerEntry } from "./types";
+import {
+  defaultOccurrenceOn,
+  madridDate,
+  madridYearMonth,
+  monthBounds,
+  shiftMonth,
+  type EntryType,
+  type LedgerEntry,
+} from "./types";
 
 const queryClient = useQueryClient();
 const captureType = ref<EntryType | null>(null);
@@ -85,7 +93,14 @@ function goNext() {
 }
 
 const saveMutation = useMutation({
-  mutationFn: (payload: { amount: string; payee: string; notes: string; category: string; currency: string }) =>
+  mutationFn: (payload: {
+    amount: string;
+    payee: string;
+    notes: string;
+    category: string;
+    currency: string;
+    occurred_at: string;
+  }) =>
     createEntry({
       type: captureType.value ?? "expense",
       amount: payload.amount,
@@ -93,10 +108,11 @@ const saveMutation = useMutation({
       notes: payload.notes,
       category: payload.category,
       currency: payload.currency,
+      occurred_at: payload.occurred_at,
     }),
-  onSuccess: () => {
+  onSuccess: (created) => {
     captureType.value = null;
-    selectedMonth.value = madridYearMonth();
+    selectedMonth.value = madridYearMonth(new Date(created.occurred_at));
     invalidate();
   },
 });
@@ -176,6 +192,8 @@ const deleteMutation = useMutation({
       :open="captureType !== null"
       :entry-type="captureType ?? 'expense'"
       :categories="captureCategoryList"
+      :default-on="defaultOccurrenceOn(selectedMonth)"
+      :max-on="madridDate()"
       @close="captureType = null"
       @save="saveMutation.mutate"
     />

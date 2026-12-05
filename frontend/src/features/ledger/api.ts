@@ -74,6 +74,7 @@ export function createEntry(body: {
   category?: string;
   currency?: string;
   notes?: string;
+  occurred_at?: string;
 }): Promise<LedgerEntry> {
   return request<LedgerEntry>("/api/v1/entries", { method: "POST", body: JSON.stringify(body) });
 }

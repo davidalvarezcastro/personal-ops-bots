@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from income_expense_bot.domain.model.currency import DEFAULT_CURRENCY
 
@@ -16,6 +17,7 @@ class RecordExpenseCommand(Command):
     category: str
     currency: str = DEFAULT_CURRENCY
     notes: str = ""
+    occurred_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,7 @@ class RecordIncomeCommand(Command):
     category: str
     currency: str = DEFAULT_CURRENCY
     notes: str = ""
+    occurred_at: datetime | None = None
 
 
 @dataclass(frozen=True)

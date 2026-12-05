@@ -66,6 +66,7 @@ ledger_entries_table = Table(
     Column("category", String, nullable=False),
     Column("payment_method", EnumValue(PaymentMethod), nullable=False),
     Column("occurred_at", UtcDateTime(), nullable=False),
+    Column("created_at", UtcDateTime(), nullable=False),
     Column("updated_at", UtcDateTime(), nullable=False),
     CheckConstraint(
         "type IN ('expense', 'income', 'transfer')",

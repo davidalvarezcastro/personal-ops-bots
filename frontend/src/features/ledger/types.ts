@@ -41,6 +41,7 @@ export interface LedgerEntry {
   category: string;
   payment_method: string;
   occurred_at: string;
+  created_at: string;
   updated_at: string;
 }
 
@@ -118,6 +119,28 @@ export function occupiedYears(months: string[]): string[] {
     years.add(month.slice(0, 4));
   }
   return [...years].sort();
+}
+
+export function madridDate(at: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(at);
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+}
+
+export function defaultOccurrenceOn(selectedMonth: string, at: Date = new Date()): string {
+  if (selectedMonth === madridYearMonth(at)) {
+    return madridDate(at);
+  }
+  const year = selectedMonth.slice(0, 4);
+  const month = selectedMonth.slice(5, 7);
+  return `${year}-${month}-01`;
 }
 
 export function madridYearMonth(at: Date = new Date()): string {

@@ -26,7 +26,12 @@ from income_expense_bot.application.handler.record_income import RecordIncomeHan
 from income_expense_bot.application.query.balance import LedgerBalanceQueryService
 from income_expense_bot.application.query.entries import LedgerEntryListQueryService, OccupiedMonthsQueryService
 from income_expense_bot.application.query.expense_year import ExpenseYearQueryService, parse_calendar_year
-from income_expense_bot.application.query.period import parse_iso_date, resolve_period
+from income_expense_bot.application.query.period import (
+    calendar_today,
+    parse_iso_date,
+    require_past_or_today_occurrence,
+    resolve_period,
+)
 from income_expense_bot.config import Config
 from income_expense_bot.domain.exception.ledger import (
     EntryNotFoundError,
@@ -200,6 +205,9 @@ def create_app(config: Config | None = None) -> FastAPI:
         category = lookup.get(raw_category.casefold())
         if category is None:
             raise InvalidCategoryError(f"category is not allowed for {entry_type}: {raw_category}")
+        occurred_instant = None
+        if body.occurred_at is not None:
+            occurred_instant = require_past_or_today_occurrence(body.occurred_at, today=calendar_today())
         uow = _uow(request)
         if body.type == "expense":
             await RecordExpenseHandler(uow).handle(
@@ -209,6 +217,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                     category=category,
                     currency=money.currency,
                     notes=(body.notes or "").strip(),
+                    occurred_at=occurred_instant,
                 )
             )
         else:
@@ -219,6 +228,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                     category=category,
                     currency=money.currency,
                     notes=(body.notes or "").strip(),
+                    occurred_at=occurred_instant,
                 )
             )
         async with uow as unit:
