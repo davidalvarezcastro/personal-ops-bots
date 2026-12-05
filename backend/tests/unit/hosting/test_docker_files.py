@@ -3,6 +3,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 
 
+def test_project_version_matches_version_file() -> None:
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    pyproject = (ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8")
+    package = (ROOT / "frontend" / "package.json").read_text(encoding="utf-8")
+    assert f'version = "{version}"' in pyproject
+    assert f'"version": "{version}"' in package
+
+
 def test_dockerignore_excludes_secrets_and_data() -> None:
     text = (ROOT / ".dockerignore").read_text(encoding="utf-8")
     assert ".env" in text
@@ -39,10 +47,13 @@ def test_data_sqlite_is_gitignored() -> None:
 
 def test_compose_uses_ghcr_and_is_unexposed() -> None:
     text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    image = f"ghcr.io/davidalvarezcastro/income-expense-bot:{version}"
     bot, _, web = text.partition("income-expense-web:")
     assert "income-expense-bot:" in bot
-    assert "image: ghcr.io/davidalvarezcastro/income-expense-bot:latest" in bot
-    assert "image: ghcr.io/davidalvarezcastro/income-expense-bot:latest" in web
+    assert f"x-ledger-image: &ledger-image {image}" in text
+    assert "image: *ledger-image" in bot
+    assert "image: *ledger-image" in web
     assert "build:" in bot
     assert "build:" in web
     assert "ports:" not in bot
