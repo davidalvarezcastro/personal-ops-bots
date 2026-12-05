@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo
 
 from income_expense_bot.domain.exception.ledger import InvalidDateFormatError, InvalidDateRangeError
@@ -21,6 +21,27 @@ class DatePeriod:
     def end_exclusive_utc(self) -> datetime:
         next_day = date.fromordinal(self.end.toordinal() + 1)
         return datetime.combine(next_day, time.min, tzinfo=MADRID).astimezone(ZoneInfo("UTC"))
+
+
+def calendar_today() -> date:
+    return datetime.now(MADRID).date()
+
+
+def occurrence_at_madrid_noon(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, 12, 0, tzinfo=MADRID).astimezone(UTC)
+
+
+def require_past_or_today_occurrence(day: date, *, today: date) -> datetime:
+    if day > today:
+        raise InvalidDateFormatError("occurrence day is invalid")
+    return occurrence_at_madrid_noon(day)
+
+
+def command_occurrence(occurred_at: datetime | None, *, today: date) -> datetime | None:
+    if occurred_at is None:
+        return None
+    stamp = occurred_at if occurred_at.tzinfo is not None else occurred_at.replace(tzinfo=UTC)
+    return require_past_or_today_occurrence(stamp.astimezone(MADRID).date(), today=today)
 
 
 def parse_iso_date(text: str) -> date:

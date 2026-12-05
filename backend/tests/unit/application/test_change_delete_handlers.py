@@ -8,8 +8,11 @@ from income_expense_bot.application.commands import (
 )
 from income_expense_bot.application.handler.change_entry_category import ChangeEntryCategoryHandler
 from income_expense_bot.application.handler.delete_ledger_entry import DeleteLedgerEntryHandler
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from income_expense_bot.application.handler.record_expense import RecordExpenseHandler
-from income_expense_bot.domain.exception.ledger import EntryNotFoundError, InvalidCategoryError
+from income_expense_bot.domain.exception.ledger import EntryNotFoundError, InvalidCategoryError, InvalidDateFormatError
 
 
 async def test_change_category_on_expense() -> None:
@@ -56,7 +59,37 @@ async def test_change_payee_and_notes_omits_category() -> None:
     assert updated.notes == "Panetone y Trenza"
     assert updated.category == "Groceries"
     assert updated.occurred_at == occurred
+    assert updated.created_at == entry.created_at
     assert updated.updated_at >= occurred
+
+
+async def test_record_backdated_occurrence(monkeypatch: pytest.MonkeyPatch) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    monkeypatch.setattr(
+        "income_expense_bot.application.query.period.calendar_today",
+        lambda: datetime(2026, 12, 6, 12, tzinfo=madrid).date(),
+    )
+    uow = FakeUnitOfWork()
+    await RecordExpenseHandler(uow).handle(
+        RecordExpenseCommand(
+            amount_cents=1250,
+            payee="Mercadona",
+            category="Groceries",
+            occurred_at=datetime(2026, 10, 15, 12, tzinfo=madrid),
+        )
+    )
+    entry = uow.entries.items[0]
+    assert entry.occurred_at.astimezone(madrid).date().isoformat() == "2026-10-15"
+    assert entry.created_at != entry.occurred_at
+    with pytest.raises(InvalidDateFormatError):
+        await RecordExpenseHandler(uow).handle(
+            RecordExpenseCommand(
+                amount_cents=100,
+                payee="Shop",
+                category="Groceries",
+                occurred_at=datetime(2026, 12, 7, 12, tzinfo=madrid),
+            )
+        )
 
 
 async def test_change_category_missing_id() -> None:

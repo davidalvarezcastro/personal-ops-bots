@@ -307,6 +307,57 @@ def test_create_and_list_notes(tmp_path: Path) -> None:
         assert listed[0]["payee"] == "Mercadillo Navidad"
         assert listed[0]["updated_at"]
         assert listed[0]["occurred_at"]
+        assert listed[0]["created_at"]
+        assert listed[0]["created_at"] == listed[0]["occurred_at"]
+
+
+def test_create_occurred_at_lists_in_october(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    monkeypatch.setattr(
+        "income_expense_bot.application.query.period.calendar_today",
+        lambda: datetime(2026, 12, 6, 12, tzinfo=madrid).date(),
+    )
+    with _client(tmp_path) as client:
+        created = client.post(
+            "/api/v1/entries",
+            json={
+                "type": "expense",
+                "amount": "12,50",
+                "payee": "Mercadona",
+                "category": "Groceries",
+                "occurred_at": "2026-10-15",
+            },
+        )
+        future = client.post(
+            "/api/v1/entries",
+            json={
+                "type": "expense",
+                "amount": "1",
+                "payee": "Shop",
+                "category": "Groceries",
+                "occurred_at": "2026-12-07",
+            },
+        )
+        invalid = client.post(
+            "/api/v1/entries",
+            json={
+                "type": "expense",
+                "amount": "1",
+                "payee": "Shop",
+                "category": "Groceries",
+                "occurred_at": "15-10-2026",
+            },
+        )
+        assert created.status_code == 201
+        body = created.json()
+        assert body["created_at"]
+        assert body["occurred_at"] != body["created_at"]
+        october = client.get("/api/v1/entries", params={"start": "2026-10-01", "end": "2026-10-31"}).json()["items"]
+        december = client.get("/api/v1/entries", params={"start": "2026-12-01", "end": "2026-12-31"}).json()["items"]
+        assert october[0]["payee"] == "Mercadona"
+        assert december == []
+        assert future.status_code == 400
+        assert invalid.status_code == 422
 
 
 def test_patch_payee_notes_keeps_october_occurrence(tmp_path: Path) -> None:
@@ -317,6 +368,7 @@ def test_patch_payee_notes_keeps_october_occurrence(tmp_path: Path) -> None:
         listed = client.get("/api/v1/entries", params={"start": "2026-10-01", "end": "2026-10-31"}).json()["items"]
         entry_id = listed[0]["id"]
         occurred_at = listed[0]["occurred_at"]
+        created_at = listed[0]["created_at"]
         patched = client.patch(
             f"/api/v1/entries/{entry_id}",
             json={"payee": "Mercadillo Navidad", "notes": "Panetone y Trenza"},
@@ -325,6 +377,7 @@ def test_patch_payee_notes_keeps_october_occurrence(tmp_path: Path) -> None:
         assert patched.json()["payee"] == "Mercadillo Navidad"
         assert patched.json()["notes"] == "Panetone y Trenza"
         assert patched.json()["occurred_at"] == occurred_at
+        assert patched.json()["created_at"] == created_at
         assert patched.json()["updated_at"] != occurred_at
         october = client.get("/api/v1/entries", params={"start": "2026-10-01", "end": "2026-10-31"}).json()["items"]
         december = client.get("/api/v1/entries", params={"start": "2026-12-01", "end": "2026-12-31"}).json()["items"]

@@ -26,6 +26,7 @@ class LedgerEntry:
     occurred_at: datetime = field(default_factory=_utc_now)
     currency: str = DEFAULT_CURRENCY
     notes: str = ""
+    created_at: datetime = field(default_factory=_utc_now)
     updated_at: datetime = field(default_factory=_utc_now)
 
     def __hash__(self) -> int:
@@ -90,7 +91,8 @@ class LedgerEntry:
         cleaned = payee.strip()
         if not cleaned:
             raise MissingPayeeError("merchant is required")
-        instant = occurred_at if occurred_at is not None else _utc_now()
+        recorded = _utc_now()
+        instant = occurred_at if occurred_at is not None else recorded
         kwargs: dict[str, object] = {
             "type": entry_type,
             "amount_cents": money.cents,
@@ -100,7 +102,8 @@ class LedgerEntry:
             "currency": money.currency,
             "notes": notes.strip(),
             "occurred_at": instant,
-            "updated_at": instant,
+            "created_at": recorded,
+            "updated_at": recorded,
         }
         return cls(**kwargs)  # type: ignore[arg-type]
 

@@ -7,10 +7,12 @@ const props = defineProps<{
   open: boolean;
   entryType: EntryType;
   categories: string[];
+  defaultOn: string;
+  maxOn: string;
 }>();
 const emit = defineEmits<{
   close: [];
-  save: [payload: { amount: string; payee: string; notes: string; category: string; currency: string }];
+  save: [payload: { amount: string; payee: string; notes: string; category: string; currency: string; occurred_at: string }];
 }>();
 
 const amount = ref("");
@@ -18,6 +20,7 @@ const payee = ref("");
 const notes = ref("");
 const category = ref("Uncategorized");
 const currency = ref("EUR");
+const occurredAt = ref(props.defaultOn);
 const title = computed(() => (props.entryType === "expense" ? "Expense" : "Income"));
 
 watch(
@@ -29,6 +32,7 @@ watch(
       notes.value = "";
       category.value = "Uncategorized";
       currency.value = "EUR";
+      occurredAt.value = props.defaultOn;
     }
   },
 );
@@ -40,6 +44,7 @@ function submit() {
     notes: notes.value,
     category: category.value,
     currency: currency.value,
+    occurred_at: occurredAt.value,
   });
 }
 </script>
@@ -55,6 +60,16 @@ function submit() {
         <select v-model="currency" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="currency">
           <option v-for="code in CURRENCIES" :key="code" :value="code">{{ code }}</option>
         </select>
+      </label>
+      <label class="mt-5 block text-xs uppercase tracking-widest">Date
+        <input
+          v-model="occurredAt"
+          type="date"
+          class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none"
+          data-testid="occurred-at"
+          :max="maxOn"
+          required
+        />
       </label>
       <label class="mt-5 block text-xs uppercase tracking-widest">{{ entryType === "expense" ? "Merchant" : "Source" }}
         <input v-model="payee" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="payee" required />

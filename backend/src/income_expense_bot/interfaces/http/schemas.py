@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -42,6 +42,7 @@ class EntryOut(BaseModel):
     category: str
     payment_method: str
     occurred_at: datetime
+    created_at: datetime
     updated_at: datetime
 
 
@@ -81,6 +82,7 @@ class EntryCreate(BaseModel):
     category: str | None = None
     currency: str | None = None
     notes: str | None = None
+    occurred_at: date | None = None
 
 
 class EntryPatch(BaseModel):
@@ -100,6 +102,7 @@ def entry_to_out(entry: LedgerEntry) -> EntryOut:
         category=entry.category,
         payment_method=str(entry.payment_method),
         occurred_at=entry.occurred_at,
+        created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
 
