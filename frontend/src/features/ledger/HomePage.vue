@@ -1,21 +1,38 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
-import { createEntry, deleteEntry, fetchBalance, fetchCategories, fetchEntries, patchEntry } from "./api";
+import { createEntry, deleteEntry, fetchBalance, fetchCategories, fetchEntries, fetchEntryMonths, patchEntry } from "./api";
 import CaptureSheet from "./CaptureSheet.vue";
 import EditSheet from "./EditSheet.vue";
 import EntryRow from "./EntryRow.vue";
 import MonthSummary from "./MonthSummary.vue";
-import type { EntryType, LedgerEntry } from "./types";
+import { madridYearMonth, monthBounds, shiftMonth, type EntryType, type LedgerEntry } from "./types";
 
 const queryClient = useQueryClient();
 const captureType = ref<EntryType | null>(null);
 const editing = ref<LedgerEntry | null>(null);
 const pendingDelete = ref<LedgerEntry | null>(null);
+const selectedMonth = ref(madridYearMonth());
+const extraEntries = ref<LedgerEntry[]>([]);
 
-const balanceQuery = useQuery({ queryKey: ["balance"], queryFn: fetchBalance });
-const entriesQuery = useQuery({ queryKey: ["entries", "home"], queryFn: () => fetchEntries(null, 8) });
+watch(selectedMonth, () => {
+  extraEntries.value = [];
+});
+
+const bounds = computed(() => monthBounds(selectedMonth.value));
+const balanceQuery = useQuery({
+  queryKey: computed(() => ["balance", selectedMonth.value]),
+  queryFn: () => fetchBalance(bounds.value.start, bounds.value.end),
+});
+const entriesQuery = useQuery({
+  queryKey: computed(() => ["entries", selectedMonth.value]),
+  queryFn: () => fetchEntries(null, 8, bounds.value.start, bounds.value.end),
+});
+const monthsQuery = useQuery({
+  queryKey: ["entry-months"],
+  queryFn: fetchEntryMonths,
+});
 const captureCategories = useQuery({
   queryKey: ["categories", captureType],
   queryFn: () => fetchCategories(captureType.value ?? "expense"),
@@ -27,32 +44,43 @@ const editCategories = useQuery({
   enabled: computed(() => editing.value !== null),
 });
 
-const extraEntries = ref<LedgerEntry[]>([]);
-const balance = computed(() => balanceQuery.data.value);
+const balance = computed(() => balanceQuery.data.value ?? null);
 const isBalancePending = computed(() => balanceQuery.isPending.value);
 const nextCursor = computed(() => entriesQuery.data.value?.next_cursor ?? null);
 const captureCategoryList = computed(() => captureCategories.data.value?.categories ?? ["Uncategorized"]);
 const editCategoryList = computed(() => editCategories.data.value?.categories ?? ["Uncategorized"]);
+const occupiedMonths = computed(() => monthsQuery.data.value?.months ?? []);
+const rows = computed(() => [...(entriesQuery.data.value?.items ?? []), ...extraEntries.value]);
+const showNoData = computed(
+  () => !entriesQuery.isPending.value && !balanceQuery.isPending.value && rows.value.length === 0,
+);
 
 async function loadMore() {
   const cursor = nextCursor.value;
   if (!cursor) {
     return;
   }
-  const page = await fetchEntries(cursor, 8);
+  const page = await fetchEntries(cursor, 8, bounds.value.start, bounds.value.end);
   extraEntries.value = [...extraEntries.value, ...page.items];
-  await queryClient.setQueryData(["entries", "home"], {
+  await queryClient.setQueryData(["entries", selectedMonth.value], {
     items: entriesQuery.data.value?.items ?? [],
     next_cursor: page.next_cursor,
   });
 }
 
-const rows = computed(() => [...(entriesQuery.data.value?.items ?? []), ...extraEntries.value]);
-
 function invalidate() {
   extraEntries.value = [];
   void queryClient.invalidateQueries({ queryKey: ["balance"] });
   void queryClient.invalidateQueries({ queryKey: ["entries"] });
+  void queryClient.invalidateQueries({ queryKey: ["entry-months"] });
+}
+
+function goPrev() {
+  selectedMonth.value = shiftMonth(selectedMonth.value, -1);
+}
+
+function goNext() {
+  selectedMonth.value = shiftMonth(selectedMonth.value, 1);
 }
 
 const saveMutation = useMutation({
@@ -67,6 +95,7 @@ const saveMutation = useMutation({
     }),
   onSuccess: () => {
     captureType.value = null;
+    selectedMonth.value = madridYearMonth();
     invalidate();
   },
 });
@@ -91,11 +120,17 @@ const deleteMutation = useMutation({
 <template>
   <div class="mx-auto max-w-md space-y-8 bg-white px-4 pb-28 pt-6 text-black" data-testid="home">
     <MonthSummary
-      v-if="balance"
+      :selected-month="selectedMonth"
+      :occupied-months="occupiedMonths"
       :balance="balance"
+      :empty="showNoData"
+      @prev="goPrev"
+      @next="goNext"
+      @pick="selectedMonth = $event"
     />
+    <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No hay datos</p>
     <p v-else-if="isBalancePending" class="text-sm uppercase tracking-widest">Loading</p>
-    <section>
+    <section v-if="!showNoData">
       <h2 class="mb-4 text-xs font-medium uppercase tracking-[0.2em]">Recent</h2>
       <ul class="divide-y divide-black/10" data-testid="recent-list">
         <EntryRow

@@ -24,8 +24,8 @@ from income_expense_bot.application.handler.delete_ledger_entry import DeleteLed
 from income_expense_bot.application.handler.record_expense import RecordExpenseHandler
 from income_expense_bot.application.handler.record_income import RecordIncomeHandler
 from income_expense_bot.application.query.balance import LedgerBalanceQueryService
-from income_expense_bot.application.query.entries import LedgerEntryListQueryService
-from income_expense_bot.application.query.period import parse_iso_date
+from income_expense_bot.application.query.entries import LedgerEntryListQueryService, OccupiedMonthsQueryService
+from income_expense_bot.application.query.period import parse_iso_date, resolve_period
 from income_expense_bot.config import Config
 from income_expense_bot.domain.exception.ledger import (
     EntryNotFoundError,
@@ -54,6 +54,7 @@ from income_expense_bot.interfaces.http.schemas import (
     EntryOut,
     EntryPageOut,
     EntryPatch,
+    OccupiedMonthsOut,
     balance_to_out,
     entry_to_out,
 )
@@ -153,14 +154,30 @@ def create_app(config: Config | None = None) -> FastAPI:
         request: Request,
         limit: int | None = Query(default=None),
         cursor: str | None = None,
+        start: str | None = None,
+        end: str | None = None,
     ) -> EntryPageOut:
+        start_date = parse_iso_date(start) if start else None
+        end_date = parse_iso_date(end) if end else None
+        period = None
+        if start_date is not None or end_date is not None:
+            period = resolve_period(start_date, end_date, today=_madrid_today().date())
         uow = _uow(request)
         async with uow as unit:
-            page = await LedgerEntryListQueryService(unit.entries).get(limit=limit, cursor=cursor)
+            page = await LedgerEntryListQueryService(unit.entries).get(
+                limit=limit, cursor=cursor, period=period
+            )
         return EntryPageOut(
             items=[entry_to_out(item) for item in page.items],
             next_cursor=page.next_cursor,
         )
+
+    @application.get("/api/v1/entry-months", response_model=OccupiedMonthsOut)
+    async def list_entry_months(request: Request) -> OccupiedMonthsOut:
+        uow = _uow(request)
+        async with uow as unit:
+            months = await OccupiedMonthsQueryService(unit.entries).get()
+        return OccupiedMonthsOut(months=list(months))
 
     @application.post("/api/v1/entries", response_model=EntryOut, status_code=201)
     async def create_entry(request: Request, body: EntryCreate) -> EntryOut:

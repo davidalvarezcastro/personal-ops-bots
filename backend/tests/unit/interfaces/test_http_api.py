@@ -1,3 +1,4 @@
+import asyncio
 from calendar import monthrange
 from datetime import datetime
 from pathlib import Path
@@ -7,6 +8,9 @@ from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 
 from income_expense_bot.config import Config
+from income_expense_bot.domain.model.ledger_entry import LedgerEntry
+from income_expense_bot.domain.model.money import Money
+from income_expense_bot.infrastructure.unity_of_work import SqlAlchemyUnitOfWork
 from income_expense_bot.interfaces.http.app import create_app
 
 
@@ -17,6 +21,23 @@ def _client(tmp_path: Path) -> TestClient:
         ledger_sqlite_path=str(tmp_path / "ledger.sqlite"),
     )
     return TestClient(create_app(config))
+
+
+def _seed_expense(client: TestClient, *, payee: str, occurred_at: datetime) -> None:
+    async def _run() -> None:
+        uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+        async with uow as unit:
+            await unit.entries.add(
+                LedgerEntry.record_expense(
+                    money=Money(cents=100),
+                    payee=payee,
+                    category="Groceries",
+                    occurred_at=occurred_at,
+                )
+            )
+            await unit.commit()
+
+    asyncio.run(_run())
 
 
 def test_balance_current_month_without_credentials(tmp_path: Path) -> None:
@@ -83,6 +104,62 @@ def test_list_last_page_omits_cursor(tmp_path: Path) -> None:
         payload = client.get("/api/v1/entries").json()
         assert len(payload["items"]) == 3
         assert payload["next_cursor"] is None
+
+
+def test_list_entries_period_excludes_other_months(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Nov", occurred_at=datetime(2026, 11, 15, 12, tzinfo=madrid))
+        _seed_expense(client, payee="Dec", occurred_at=datetime(2026, 12, 2, 12, tzinfo=madrid))
+        listed = client.get("/api/v1/entries", params={"start": "2026-11-01", "end": "2026-11-30"})
+    assert listed.status_code == 200
+    payees = [item["payee"] for item in listed.json()["items"]]
+    assert payees == ["Nov"]
+
+
+def test_list_entries_invalid_range(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        response = client.get("/api/v1/entries", params={"start": "2026-11-15", "end": "2026-11-01"})
+    assert response.status_code == 400
+
+
+def test_list_entries_cursor_stays_in_november(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        for index in range(12):
+            _seed_expense(
+                client,
+                payee=f"Nov {index}",
+                occurred_at=datetime(2026, 11, 1, 12, tzinfo=madrid).replace(day=min(index + 1, 28)),
+            )
+        _seed_expense(client, payee="Oct", occurred_at=datetime(2026, 10, 15, 12, tzinfo=madrid))
+        first = client.get(
+            "/api/v1/entries",
+            params={"start": "2026-11-01", "end": "2026-11-30", "limit": 8},
+        )
+        body = first.json()
+        second = client.get(
+            "/api/v1/entries",
+            params={
+                "start": "2026-11-01",
+                "end": "2026-11-30",
+                "cursor": body["next_cursor"],
+            },
+        )
+    second_body = second.json()
+    payees = [item["payee"] for item in body["items"] + second_body["items"]]
+    assert all(name.startswith("Nov") for name in payees)
+    assert "Oct" not in payees
+
+
+def test_entry_months_occupied_only(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Oct", occurred_at=datetime(2026, 10, 5, 12, tzinfo=madrid))
+        _seed_expense(client, payee="Dec", occurred_at=datetime(2026, 12, 5, 12, tzinfo=madrid))
+        response = client.get("/api/v1/entry-months")
+    assert response.status_code == 200
+    assert response.json()["months"] == ["2026-12", "2026-10"]
 
 
 def test_categories_by_type(tmp_path: Path) -> None:

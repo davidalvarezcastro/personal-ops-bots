@@ -24,16 +24,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function fetchBalance(): Promise<Balance> {
-  return request<Balance>("/api/v1/balance");
+export function fetchBalance(start?: string, end?: string): Promise<Balance> {
+  const params = new URLSearchParams();
+  if (start) {
+    params.set("start", start);
+  }
+  if (end) {
+    params.set("end", end);
+  }
+  const query = params.toString();
+  return request<Balance>(`/api/v1/balance${query ? `?${query}` : ""}`);
 }
 
-export function fetchEntries(cursor?: string | null, limit = 8): Promise<EntryPage> {
+export function fetchEntries(
+  cursor?: string | null,
+  limit = 8,
+  start?: string,
+  end?: string,
+): Promise<EntryPage> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) {
     params.set("cursor", cursor);
   }
+  if (start) {
+    params.set("start", start);
+  }
+  if (end) {
+    params.set("end", end);
+  }
   return request<EntryPage>(`/api/v1/entries?${params.toString()}`);
+}
+
+export function fetchEntryMonths(): Promise<{ months: string[] }> {
+  return request<{ months: string[] }>("/api/v1/entry-months");
 }
 
 export function fetchCategories(type: EntryType): Promise<{ type: string; categories: string[] }> {
