@@ -38,7 +38,7 @@ The system SHALL provide exactly one control on home that loads older movements 
 #### Scenario: Pager stays on home
 - **GIVEN** home is showing eight of twelve entries
 - **WHEN** the operator chooses to see more entries
-- **THEN** the operator remains on home and edit and delete remain available on every visible row
+- **THEN** the operator remains on home and activating any visible row still opens edit for that entry
 
 ### Requirement: Operator can record expense and income from forms
 The system SHALL provide distinct expense and income capture flows. Each MUST collect amount, optional currency (default EUR), payee or source, optional notes, an occurrence calendar date, and an optional category from that type's catalog. On success the new entry MUST appear in the recent list of its occurrence month and the month summary MUST include it in that currency's totals. Notes MUST be optional; omitted notes MUST store empty. After a successful create, home MUST show the occurrence month of that entry.
@@ -79,26 +79,26 @@ Expense and income capture MUST show a date control for occurrence in `Europe/Ma
 - **THEN** home shows October 2026 and the new row’s occurrence date is 15 October 2026
 
 ### Requirement: Operator can edit and delete a listed entry
-From a listed entry the operator SHALL be able to change its category, payee or source, and notes, and SHALL be able to delete it after confirmation. After delete the entry MUST disappear from the list and from the month summary. Edit and delete MUST work on every row currently shown on home, including rows loaded through the longer-list control. Saving an edit MUST NOT move the row to another month.
+Activating a listed row SHALL open the edit sheet for that entry so the operator can change category, payee or source, and notes, and SHALL offer delete after confirmation from that sheet. After delete the entry MUST disappear from the list and from the month summary. Edit and delete MUST work on every row currently shown on home, including rows loaded through the longer-list control. Saving an edit MUST NOT move the row to another month. Listed rows MUST NOT show separate Edit and Delete text controls.
 
 #### Scenario: Recategorize from the list
 - **GIVEN** a listed expense with category `Uncategorized`
-- **WHEN** the operator sets its category to `Transport` and saves
+- **WHEN** the operator activates the row, sets its category to `Transport`, and saves
 - **THEN** the list shows `Transport` for that row and category totals reflect the change
 
 #### Scenario: Delete confirmed
 - **GIVEN** a listed expense
-- **WHEN** the operator confirms deletion
+- **WHEN** the operator opens that row and confirms deletion
 - **THEN** that row is gone from the list
 
 #### Scenario: Edit after loading older rows
 - **GIVEN** home showed eight entries and the operator loaded older rows
-- **WHEN** the operator chooses edit on a row that appeared after that load
+- **WHEN** the operator activates a row that appeared after that load
 - **THEN** the edit form opens for that entry
 
 #### Scenario: Correct merchant and notes in a later month
 - **GIVEN** home is showing October 2026 during December 2026 and a listed expense with payee `Mercadona`
-- **WHEN** the operator sets payee to `Mercadillo Navidad` and notes to `Panetone y Trenza` and saves
+- **WHEN** the operator opens that row, sets payee to `Mercadillo Navidad` and notes to `Panetone y Trenza`, and saves
 - **THEN** that row still appears in October with the new payee and notes
 
 ### Requirement: Listed entries show their occurrence date
@@ -138,10 +138,10 @@ Listed rows, including their edit and delete actions, MUST remain fully usable. 
 - **THEN** the operator can activate edit and delete on the last visible row without hitting an add control
 
 ### Requirement: Interactive controls show a pointing cursor
-When a pointing device hovers an add, edit, delete, save, cancel, load-older, enabled month-arrow, or month-label control, the system MUST show a pointing cursor. A disabled month arrow MUST NOT show a pointing cursor.
+When a pointing device hovers an add, save, cancel, load-older, enabled month-arrow, month-label, listed row, year month column, year category row, or enabled year-arrow control, the system MUST show a pointing cursor. A disabled month or year arrow MUST NOT show a pointing cursor.
 
 #### Scenario: Hover edit
-- **WHEN** a pointing device hovers the edit control on a listed row
+- **WHEN** a pointing device hovers a listed row
 - **THEN** the cursor is a pointer
 
 #### Scenario: Hover disabled previous month
@@ -222,12 +222,56 @@ For the selected year the system SHALL chart monthly expense totals stacked by e
 - **THEN** the view shows `No hay datos`
 
 ### Requirement: Year insights show a summary of the selected range
-Below the chart the system SHALL show the selected range (that calendar year) and, per currency that has expense in the range, total expense and each expense category with its amount. Categories with no expense in the range MUST be omitted.
+Below the chart the system SHALL show the selected range (that calendar year) and, per currency that has expense in the range, total expense and each expense category with its amount and share of that currency’s year expense. Categories with no expense in the range MUST be omitted. When the immediately previous calendar year has at least one expense in that currency, the summary MUST also show that previous year’s expense total for comparison.
 
 #### Scenario: Year totals
 - **GIVEN** 2026 expenses of 1000 EUR Groceries and 500 EUR Transport
 - **WHEN** the operator views year 2026
 - **THEN** the summary names 2026, shows 1500 EUR expense, Groceries 1000 EUR, and Transport 500 EUR
+
+#### Scenario: Previous year present
+- **GIVEN** 2025 EUR expense of 2000 and 2026 EUR expense of 1500
+- **WHEN** the operator views year 2026
+- **THEN** the 2026 summary also shows 2000 EUR for 2025
+
+#### Scenario: Previous year empty omits comparison
+- **GIVEN** expenses only in 2026
+- **WHEN** the operator views year 2026
+- **THEN** the summary MUST NOT show a previous-year expense total
+
+### Requirement: Home expense categories show share of monthly expense
+Per currency on home, expense categories MUST list under expense with amount and share of that currency’s month expense, using the same sparse bar treatment as year category rows. Income categories MUST list under income and MUST NOT mix into the expense list.
+
+#### Scenario: Groceries share
+- **GIVEN** November 2026 EUR expense of 1000 Groceries and 500 Transport, and income of 180000 Salary
+- **WHEN** the operator views home for November 2026
+- **THEN** expense lists Groceries and Transport with shares, and Salary appears only under income
+
+### Requirement: Year month column opens that month on home
+Activating a year-chart month column SHALL show home for that calendar month in `Europe/Madrid`. An empty month MUST still open home and MUST show `No hay datos`.
+
+#### Scenario: March column
+- **GIVEN** year 2026 insights and expenses in March 2026
+- **WHEN** the operator activates the March column
+- **THEN** home’s visible period is March 2026
+
+#### Scenario: Empty February column
+- **GIVEN** year 2026 insights and no entries in February 2026
+- **WHEN** the operator activates the February column
+- **THEN** home shows February 2026 and `No hay datos`
+
+### Requirement: Year category opens that year’s expenses
+Activating an expense category in the year summary SHALL show a sheet of expenses in that category whose occurrence falls in the selected calendar year, newest first, page size 8 with the same cursor pager as home. Income MUST NOT appear. Closing the sheet MUST leave the operator on year insights.
+
+#### Scenario: Groceries in 2026
+- **GIVEN** two 2026 Groceries expenses and one Transport expense
+- **WHEN** the operator activates Groceries on year 2026
+- **THEN** the sheet lists only those Groceries expenses
+
+#### Scenario: Pager in category sheet
+- **GIVEN** twelve 2026 Groceries expenses
+- **WHEN** the operator activates Groceries and then loads older rows
+- **THEN** the remaining Groceries expenses of 2026 become visible without leaving year insights
 
 ### Requirement: Operator can change the insights year
 The operator SHALL be able to move to the previous or next calendar year when that year has at least one expense, and SHALL be able to pick a calendar year. A chevron whose adjacent year has no expenses MUST stay visible and MUST be disabled.
