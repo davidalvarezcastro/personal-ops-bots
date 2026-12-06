@@ -617,4 +617,111 @@ describe("YearPage", () => {
     expect(wrapper.get('[data-testid="year-label"]').text()).toBe("2025");
     expect(wrapper.get('[data-testid="year-income"]').text()).toContain("1800,00 EUR");
   });
+
+  it("defaults to both series and can hide income or expense on the chart", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-03", "2026-06"] });
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 1500,
+          income_cents: 180000,
+          net_cents: 178500,
+          expense_by_category: [{ category: "Groceries", amount_cents: 1500 }],
+          months: monthBuckets({
+            "2026-03": { cents: 1500, category: "Groceries" },
+            "2026-06": { cents: 0, category: "Salary", income: 180000 },
+          }),
+        },
+      ],
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-month-stack-2026-03"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="year-legend"]').text()).toContain("Groceries");
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').attributes("style")).toContain("100%");
+    expect(wrapper.get('[data-testid="year-month-stack-2026-03"]').attributes("style")).not.toContain("100%");
+    expect(wrapper.get('[data-testid="year-month-stack-2026-03"]').attributes("title")).toContain("15,00 EUR");
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').attributes("title")).toContain("1800,00 EUR");
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').attributes("title")).toContain("Income");
+    await wrapper.get('[data-testid="year-series-expense"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="year-month-income-2026-06"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="year-month-stack-2026-03"]').attributes("style")).toContain("100%");
+    expect(wrapper.get('[data-testid="year-expense"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="year-income"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="year-net"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="year-series-income"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="year-month-stack-2026-03"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="year-legend"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="year-income"]').text()).toContain("1800,00 EUR");
+    expect(wrapper.find('[data-testid="year-expense"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="year-categories"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').attributes("style")).toContain("100%");
+  });
+
+  it("opens March from expense mode", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-03"] });
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 1000,
+          income_cents: 0,
+          net_cents: -1000,
+          expense_by_category: [{ category: "Groceries", amount_cents: 1000 }],
+          months: monthBuckets({ "2026-03": { cents: 1000, category: "Groceries" } }),
+        },
+      ],
+    });
+    vi.mocked(api.fetchBalance).mockResolvedValue({
+      start: "2026-03-01",
+      end: "2026-03-31",
+      currencies: [
+        {
+          currency: "EUR",
+          income_cents: 0,
+          expense_cents: 1000,
+          net_cents: -1000,
+          expense_by_category: [{ category: "Groceries", amount_cents: 1000 }],
+          income_by_category: [],
+        },
+      ],
+    });
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [
+        {
+          id: "1",
+          type: "expense",
+          amount_cents: 1000,
+          currency: "EUR",
+          payee: "March Shop",
+          notes: "",
+          category: "Groceries",
+          payment_method: "card",
+          occurred_at: "2026-03-10T12:00:00+00:00",
+          created_at: "2026-03-10T12:00:00+00:00",
+          updated_at: "2026-03-10T12:00:00+00:00",
+        },
+      ],
+      next_cursor: null,
+    });
+    const wrapper = await mountShell("/year");
+    await flushPromises();
+    await wrapper.get('[data-testid="year-series-expense"]').trigger("click");
+    await wrapper.get('[data-testid="year-month-2026-03"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="home"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain("March 2026");
+    expect(wrapper.text()).toContain("March Shop");
+  });
 });
