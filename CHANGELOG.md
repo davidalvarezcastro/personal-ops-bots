@@ -10,6 +10,20 @@ and the GitHub Release use that same number.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+### Added
+
+- Monthly recurring expense and income rules that post ordinary ledger rows on a Madrid day 1–28 (same payee and day is one charge).
+- AUTO: list, create, edit, pause, resume, and delete rules, with created and next-due days. Capture FABs stay off AUTO.
+- AUTO badge on HOME and FIND for auto-posted rows; YEAR is unchanged.
+- Telegram `/recurring` (list, add, edit, on, off, del). Due posts are silent on Telegram and run in the bot process.
+
+### Fixed
+
+- AUTO edit amount stays in euros, not minor units.
+- A failed due tick does not stop later hourly retries.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added
@@ -62,7 +76,8 @@ First tagged release of the income/expense bot and ledger web, as running on the
 - Docker `pnpm build` type-check (`vue-tsc`) for list/spec and year-month parsing.
 - Web process start via `python -m uvicorn` when `uvicorn` is not on `PATH`.
 
-[Unreleased]: https://github.com/davidalvarezcastro/personal-ops-bots/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/davidalvarezcastro/personal-ops-bots/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.3.0
 [1.2.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.2.0
 [1.1.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.1.0
 [1.0.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.0.0

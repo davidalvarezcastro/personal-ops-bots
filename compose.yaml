@@ -1,4 +1,4 @@
-x-ledger-image: &ledger-image ghcr.io/davidalvarezcastro/income-expense-bot:1.2.0
+x-ledger-image: &ledger-image ghcr.io/davidalvarezcastro/income-expense-bot:1.3.0
 
 services:
   income-expense-bot:
