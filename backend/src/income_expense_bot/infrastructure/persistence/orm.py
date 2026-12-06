@@ -4,11 +4,25 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Column, DateTime, Index, Integer, MetaData, String, Table, TypeDecorator
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    TypeDecorator,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import registry
 
 from income_expense_bot.domain.model.entry_type import EntryType, PaymentMethod
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
+from income_expense_bot.domain.model.recurring_rule import RecurringRule
 
 
 class UtcDateTime(TypeDecorator[datetime]):
@@ -68,12 +82,39 @@ ledger_entries_table = Table(
     Column("occurred_at", UtcDateTime(), nullable=False),
     Column("created_at", UtcDateTime(), nullable=False),
     Column("updated_at", UtcDateTime(), nullable=False),
+    Column("source_rule_id", String, nullable=True),
     CheckConstraint(
         "type IN ('expense', 'income', 'transfer')",
         name="ck_ledger_entries_type",
     ),
     Index("ix_ledger_entries_occurred_at", "occurred_at"),
     Index("ix_ledger_entries_type_occurred_at", "type", "occurred_at"),
+)
+
+recurring_rules_table = Table(
+    "recurring_rules",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("type", EnumValue(EntryType), nullable=False),
+    Column("amount_cents", Integer, nullable=False),
+    Column("currency", String(3), nullable=False, server_default="EUR"),
+    Column("payee", String, nullable=False),
+    Column("payee_fold", String, nullable=False),
+    Column("notes", String, nullable=False, server_default=""),
+    Column("category", String, nullable=False),
+    Column("day_of_month", Integer, nullable=False),
+    Column("enabled", Boolean, nullable=False),
+    Column("created_on", Date, nullable=False),
+    Column("next_due", Date, nullable=False),
+    CheckConstraint(
+        "type IN ('expense', 'income')",
+        name="ck_recurring_rules_type",
+    ),
+    CheckConstraint(
+        "day_of_month >= 1 AND day_of_month <= 28",
+        name="ck_recurring_rules_day",
+    ),
+    UniqueConstraint("type", "payee_fold", "day_of_month", name="uq_recurring_identity"),
 )
 
 _MAPPED = False
@@ -84,4 +125,5 @@ def start_mappers() -> None:
     if _MAPPED:
         return
     mapper_registry.map_imperatively(LedgerEntry, ledger_entries_table)
+    mapper_registry.map_imperatively(RecurringRule, recurring_rules_table)
     _MAPPED = True

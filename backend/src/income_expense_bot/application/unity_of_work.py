@@ -4,10 +4,12 @@ from abc import ABC, abstractmethod
 from types import TracebackType
 
 from income_expense_bot.domain.repository.ledger_entry_repository import AbstractLedgerEntryRepository
+from income_expense_bot.domain.repository.recurring_rule_repository import AbstractRecurringRuleRepository
 
 
 class AbstractUnitOfWork(ABC):
     entries: AbstractLedgerEntryRepository
+    rules: AbstractRecurringRuleRepository
 
     async def __aenter__(self) -> AbstractUnitOfWork:
         return self

@@ -28,6 +28,7 @@ class LedgerEntry:
     notes: str = ""
     created_at: datetime = field(default_factory=_utc_now)
     updated_at: datetime = field(default_factory=_utc_now)
+    source_rule_id: str | None = None
 
     def __hash__(self) -> int:
         return hash(self.id)
@@ -46,6 +47,7 @@ class LedgerEntry:
         category: str,
         notes: str = "",
         occurred_at: datetime | None = None,
+        source_rule_id: str | None = None,
     ) -> LedgerEntry:
         return cls._record(
             entry_type=EntryType.EXPENSE,
@@ -54,6 +56,7 @@ class LedgerEntry:
             category=category,
             notes=notes,
             occurred_at=occurred_at,
+            source_rule_id=source_rule_id,
         )
 
     @classmethod
@@ -65,6 +68,7 @@ class LedgerEntry:
         category: str,
         notes: str = "",
         occurred_at: datetime | None = None,
+        source_rule_id: str | None = None,
     ) -> LedgerEntry:
         return cls._record(
             entry_type=EntryType.INCOME,
@@ -73,6 +77,7 @@ class LedgerEntry:
             category=category,
             notes=notes,
             occurred_at=occurred_at,
+            source_rule_id=source_rule_id,
         )
 
     @classmethod
@@ -85,6 +90,7 @@ class LedgerEntry:
         category: str,
         notes: str,
         occurred_at: datetime | None,
+        source_rule_id: str | None,
     ) -> LedgerEntry:
         if entry_type is EntryType.TRANSFER:
             raise ValueError("recording commands cannot create transfer entries")
@@ -104,6 +110,7 @@ class LedgerEntry:
             "occurred_at": instant,
             "created_at": recorded,
             "updated_at": recorded,
+            "source_rule_id": source_rule_id,
         }
         return cls(**kwargs)  # type: ignore[arg-type]
 

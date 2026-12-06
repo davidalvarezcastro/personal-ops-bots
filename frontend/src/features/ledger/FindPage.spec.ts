@@ -5,6 +5,7 @@ import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
+import AutoPage from "./AutoPage.vue";
 import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
 import YearPage from "./YearPage.vue";
@@ -19,6 +20,10 @@ vi.mock("./api", () => ({
   patchEntry: vi.fn(),
   deleteEntry: vi.fn(),
   fetchExpenseYear: vi.fn(),
+  fetchRecurring: vi.fn(),
+  createRecurring: vi.fn(),
+  patchRecurring: vi.fn(),
+  deleteRecurring: vi.fn(),
 }));
 
 function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): LedgerEntry {
@@ -32,6 +37,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     occurred_at: "2026-10-15T12:00:00+00:00",
     created_at: "2026-10-15T12:00:00+00:00",
     updated_at: "2026-10-15T12:00:00+00:00",
+    source_rule_id: null,
     ...partial,
   };
 }
@@ -45,6 +51,7 @@ function ledgerRouter() {
       { path: "/", component: HomePage },
       { path: "/year", component: YearPage },
       { path: "/find", component: FindPage },
+      { path: "/auto", component: AutoPage },
     ],
   });
 }
@@ -91,6 +98,7 @@ describe("FindPage", () => {
       currencies: [],
     });
     vi.mocked(api.fetchCategories).mockResolvedValue({ type: "expense", categories: ["Groceries"] });
+    vi.mocked(api.fetchRecurring).mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -105,6 +113,27 @@ describe("FindPage", () => {
     expect(wrapper.get('[data-testid="find"]').exists()).toBe(true);
     expect(wrapper.get('[data-testid="nav-find"]').classes()).toContain("text-black");
     expect(wrapper.find('[data-testid="add-expense"]').exists()).toBe(false);
+  });
+
+  it("opens AUTO from home without capture controls", async () => {
+    const wrapper = await mountShell("/");
+    await flushPromises();
+    await wrapper.get('[data-testid="nav-auto"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="auto"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="add-expense"]').exists()).toBe(false);
+  });
+
+  it("marks auto-posted find rows", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [entry({ id: "g", payee: "Gym", source_rule_id: "rule-1" })],
+      next_cursor: null,
+    });
+    const wrapper = await mountFind();
+    await wrapper.get('[data-testid="find-payee"]').setValue("Gym");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="entry-auto"]').text()).toBe("AUTO");
   });
 
   it("does not list rows until a query is submitted", async () => {

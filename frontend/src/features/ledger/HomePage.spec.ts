@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
 import CaptureSheet from "./CaptureSheet.vue";
+import AutoPage from "./AutoPage.vue";
 import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
 import type { Balance, LedgerEntry } from "./types";
@@ -18,6 +19,10 @@ vi.mock("./api", () => ({
   patchEntry: vi.fn(),
   deleteEntry: vi.fn(),
   fetchExpenseYear: vi.fn(),
+  fetchRecurring: vi.fn(),
+  createRecurring: vi.fn(),
+  patchRecurring: vi.fn(),
+  deleteRecurring: vi.fn(),
 }));
 
 function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): LedgerEntry {
@@ -31,6 +36,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     occurred_at: "2026-11-07T10:00:00+00:00",
     created_at: "2026-11-07T10:00:00+00:00",
     updated_at: "2026-11-07T10:00:00+00:00",
+    source_rule_id: null,
     ...partial,
   };
 }
@@ -57,6 +63,7 @@ async function mountHome(path = "/") {
       { path: "/", component: HomePage },
       { path: "/year", component: HomePage },
       { path: "/find", component: FindPage },
+      { path: "/auto", component: AutoPage },
     ],
   });
   await router.push(path);
@@ -79,6 +86,7 @@ describe("HomePage", () => {
     vi.mocked(api.createEntry).mockResolvedValue(entry({ id: "new", payee: "Mercadona", category: "Groceries", amount_cents: 1250 }));
     vi.mocked(api.patchEntry).mockResolvedValue(entry({ id: "1", payee: "Shop", category: "Transport" }));
     vi.mocked(api.deleteEntry).mockResolvedValue(undefined);
+    vi.mocked(api.fetchRecurring).mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -102,6 +110,21 @@ describe("HomePage", () => {
     const wrapper = await mountHome();
     await flushPromises();
     expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(8);
+  });
+
+  it("marks auto-posted rows and not manual ones", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [
+        entry({ id: "g", payee: "Gym", source_rule_id: "rule-1" }),
+        entry({ id: "m", payee: "Mercadona", source_rule_id: null }),
+      ],
+      next_cursor: null,
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    const rows = wrapper.get('[data-testid="recent-list"]').findAll("li");
+    expect(rows[0].get('[data-testid="entry-auto"]').text()).toBe("AUTO");
+    expect(rows[1].find('[data-testid="entry-auto"]').exists()).toBe(false);
   });
 
   it("does not list November rows on December home", async () => {

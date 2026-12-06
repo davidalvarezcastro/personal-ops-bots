@@ -36,3 +36,15 @@ class EntryNotFoundError(LedgerError):
 
 class InvalidCursorError(LedgerError):
     """List cursor is malformed."""
+
+
+class InvalidDayOfMonthError(LedgerError):
+    """Recurring day of month is not 1–28."""
+
+
+class DuplicateRecurringRuleError(LedgerError):
+    """Another rule already uses this type, payee, and day."""
+
+
+class RecurringRuleNotFoundError(LedgerError):
+    """No recurring rule exists for the given id."""

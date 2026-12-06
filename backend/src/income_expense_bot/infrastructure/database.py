@@ -65,6 +65,11 @@ def _ensure_updated_at_column(sync_connection: Connection) -> None:
         sync_connection.execute(text("UPDATE ledger_entries SET updated_at = occurred_at"))
 
 
+def _ensure_source_rule_id_column(sync_connection: Connection) -> None:
+    if "source_rule_id" not in _column_names(sync_connection):
+        sync_connection.execute(text("ALTER TABLE ledger_entries ADD COLUMN source_rule_id VARCHAR"))
+
+
 def _ensure_created_at_column(sync_connection: Connection) -> None:
     if "created_at" not in _column_names(sync_connection):
         sync_connection.execute(
@@ -84,3 +89,4 @@ async def create_schema(engine: AsyncEngine) -> None:
         await connection.run_sync(_ensure_notes_column)
         await connection.run_sync(_ensure_updated_at_column)
         await connection.run_sync(_ensure_created_at_column)
+        await connection.run_sync(_ensure_source_rule_id_column)

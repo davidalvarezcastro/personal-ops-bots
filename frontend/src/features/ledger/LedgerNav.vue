@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ active: "home" | "year" | "find" }>();
+defineProps<{ active: "home" | "year" | "find" | "auto" }>();
 </script>
 
 <template>
@@ -27,6 +27,14 @@ defineProps<{ active: "home" | "year" | "find" }>();
       data-testid="nav-find"
     >
       Find
+    </RouterLink>
+    <RouterLink
+      to="/auto"
+      class="text-[11px] uppercase tracking-[0.25em]"
+      :class="active === 'auto' ? 'text-black' : 'cursor-pointer text-black/45'"
+      data-testid="nav-auto"
+    >
+      Auto
     </RouterLink>
   </nav>
 </template>

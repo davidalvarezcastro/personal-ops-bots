@@ -18,9 +18,20 @@ def test_record_expense_never_transfer() -> None:
     assert entry.payment_method is PaymentMethod.CARD
     assert entry.currency == "EUR"
     assert entry.notes == ""
+    assert entry.source_rule_id is None
     assert before <= entry.occurred_at <= after
     assert entry.created_at == entry.occurred_at
     assert entry.updated_at == entry.occurred_at
+
+
+def test_record_expense_stores_source_rule_id() -> None:
+    entry = LedgerEntry.record_expense(
+        money=Money(cents=4500),
+        payee="Gym",
+        category="Subscriptions",
+        source_rule_id="rule-1",
+    )
+    assert entry.source_rule_id == "rule-1"
 
 
 def test_record_expense_stores_notes() -> None:

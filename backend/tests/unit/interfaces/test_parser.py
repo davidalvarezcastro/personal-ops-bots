@@ -6,7 +6,15 @@ from income_expense_bot.domain.exception.ledger import (
     InvalidDateFormatError,
     MissingPayeeError,
 )
-from income_expense_bot.interfaces.telegram.parser import parse_balance_args, parse_expense, parse_income
+from income_expense_bot.interfaces.telegram.parser import (
+    RecurringAddOp,
+    RecurringDeleteOp,
+    RecurringEnableOp,
+    parse_balance_args,
+    parse_expense,
+    parse_income,
+    parse_recurring,
+)
 
 
 def test_expense_merchant_only() -> None:
@@ -133,3 +141,17 @@ def test_later_delimiter_stays_in_notes() -> None:
     command = parse_expense("/expense 10 Shop -- foo -- bar")
     assert command.payee == "Shop"
     assert command.notes == "foo -- bar"
+
+
+def test_parse_recurring_add_off_del() -> None:
+    added = parse_recurring("/recurring add expense 45 Subscriptions Gym 1")
+    assert isinstance(added, RecurringAddOp)
+    assert added.command.payee == "Gym"
+    assert added.command.day_of_month == 1
+    assert added.command.amount_cents == 4500
+    off = parse_recurring("/recurring off abc")
+    assert isinstance(off, RecurringEnableOp)
+    assert off.enabled is False
+    deleted = parse_recurring("/recurring del abc")
+    assert isinstance(deleted, RecurringDeleteOp)
+    assert deleted.command.rule_id == "abc"

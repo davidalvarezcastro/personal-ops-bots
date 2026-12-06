@@ -1,8 +1,12 @@
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import text
 
 from income_expense_bot.config import Config
+from income_expense_bot.domain.model.entry_type import EntryType
+from income_expense_bot.domain.model.money import Money
+from income_expense_bot.domain.model.recurring_rule import RecurringRule
 from income_expense_bot.infrastructure.database import (
     create_engine_from_config,
     create_schema,
@@ -55,5 +59,21 @@ async def test_legacy_rows_read_as_eur(tmp_path: Path) -> None:
         assert entry.amount_cents == 1000
         assert entry.updated_at == entry.occurred_at
         assert entry.created_at == entry.occurred_at
+        assert entry.source_rule_id is None
+        async with uow as unit:
+            rule = RecurringRule.create(
+                entry_type=EntryType.EXPENSE,
+                money=Money(cents=4500),
+                payee="Gym",
+                category="Subscriptions",
+                day_of_month=1,
+                today=date(2026, 11, 1),
+            )
+            await unit.rules.add(rule)
+            await unit.commit()
+        async with uow as unit:
+            stored = await unit.rules.get(rule.id)
+        assert stored is not None
+        assert stored.payee == "Gym"
     finally:
         await engine.dispose()

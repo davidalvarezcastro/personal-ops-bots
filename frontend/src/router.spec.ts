@@ -21,4 +21,9 @@ describe("router", () => {
     const paths = router.getRoutes().map((route) => route.path);
     expect(paths).toContain("/year");
   });
+
+  it("has an auto rules route", () => {
+    const paths = router.getRoutes().map((route) => route.path);
+    expect(paths).toContain("/auto");
+  });
 });
