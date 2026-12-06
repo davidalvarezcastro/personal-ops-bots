@@ -138,6 +138,67 @@ async def test_category_filter_keeps_year_groceries() -> None:
     assert [item.payee for item in page.items] == ["G26"]
 
 
+async def test_payee_contains_ignores_case_and_notes() -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(
+        LedgerEntry.record_expense(
+            money=Money(cents=100),
+            payee="Mercadona",
+            category="Groceries",
+            occurred_at=datetime(2026, 10, 10, 12, tzinfo=madrid),
+        )
+    )
+    await repo.add(
+        LedgerEntry.record_expense(
+            money=Money(cents=100),
+            payee="Lidl",
+            category="Groceries",
+            notes="Mercadona",
+            occurred_at=datetime(2026, 10, 11, 12, tzinfo=madrid),
+        )
+    )
+    page = await LedgerEntryListQueryService(repo).get(payee="mercadona")
+    assert [item.payee for item in page.items] == ["Mercadona"]
+
+
+async def test_blank_payee_is_omitted() -> None:
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(_expense(1))
+    await repo.add(_expense(2))
+    page = await LedgerEntryListQueryService(repo).get(payee="   ")
+    assert {item.payee for item in page.items} == {"Shop 1", "Shop 2"}
+
+
+async def test_payee_cursor_stays_on_match() -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    repo = InMemoryLedgerEntryRepository()
+    for index in range(12):
+        await repo.add(
+            LedgerEntry.record_expense(
+                money=Money(cents=100 + index),
+                payee="Mercadona",
+                category="Groceries",
+                occurred_at=datetime(2026, 3, 1, 12, tzinfo=madrid) + timedelta(days=index),
+            )
+        )
+    await repo.add(
+        LedgerEntry.record_expense(
+            money=Money(cents=50),
+            payee="Lidl",
+            category="Groceries",
+            occurred_at=datetime(2025, 1, 1, 12, tzinfo=madrid),
+        )
+    )
+    service = LedgerEntryListQueryService(repo)
+    first = await service.get(payee="Mercadona")
+    second = await service.get(payee="Mercadona", cursor=first.next_cursor)
+    assert len(first.items) == 8
+    assert all("Mercadona" in item.payee for item in first.items)
+    assert all("Mercadona" in item.payee for item in second.items)
+    assert "Lidl" not in {item.payee for item in [*first.items, *second.items]}
+
+
 async def test_unknown_list_category_never_queries() -> None:
     repo = InMemoryLedgerEntryRepository()
     await repo.add(_expense(1))

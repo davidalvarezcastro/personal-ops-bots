@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
 import CaptureSheet from "./CaptureSheet.vue";
+import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
 import type { Balance, LedgerEntry } from "./types";
 
@@ -55,6 +56,7 @@ async function mountHome(path = "/") {
     routes: [
       { path: "/", component: HomePage },
       { path: "/year", component: HomePage },
+      { path: "/find", component: FindPage },
     ],
   });
   await router.push(path);

@@ -57,6 +57,7 @@ class LedgerEntryListQueryService:
         cursor: str | None = None,
         period: DatePeriod | None = None,
         category: str | None = None,
+        payee: str | None = None,
     ) -> EntryPage:
         page_size = DEFAULT_PAGE_SIZE if limit is None else limit
         if page_size < 1:
@@ -66,12 +67,15 @@ class LedgerEntryListQueryService:
         occurred_from = period.start_utc() if period is not None else None
         occurred_before = period.end_exclusive_utc() if period is not None else None
         resolved = resolve_expense_list_category(category) if category else None
+        needle = payee.strip() if payee is not None else ""
+        payee_contains = needle or None
         rows = await self._repository.list_recent(
             limit=page_size + 1,
             after=after,
             occurred_from=occurred_from,
             occurred_before=occurred_before,
             category=resolved,
+            payee_contains=payee_contains,
         )
         has_more = len(rows) > page_size
         items = tuple(rows[:page_size])

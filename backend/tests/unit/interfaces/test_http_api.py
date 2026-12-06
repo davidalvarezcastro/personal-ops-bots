@@ -23,7 +23,7 @@ def _client(tmp_path: Path) -> TestClient:
     return TestClient(create_app(config))
 
 
-def _seed_expense(client: TestClient, *, payee: str, occurred_at: datetime) -> None:
+def _seed_expense(client: TestClient, *, payee: str, occurred_at: datetime, notes: str = "") -> None:
     async def _run() -> None:
         uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
         async with uow as unit:
@@ -32,6 +32,7 @@ def _seed_expense(client: TestClient, *, payee: str, occurred_at: datetime) -> N
                     money=Money(cents=100),
                     payee=payee,
                     category="Groceries",
+                    notes=notes,
                     occurred_at=occurred_at,
                 )
             )
@@ -196,6 +197,86 @@ def test_list_entries_without_category_keeps_income(tmp_path: Path) -> None:
     assert listed.status_code == 200
     payees = {item["payee"] for item in listed.json()["items"]}
     assert payees == {"Shop", "Job"}
+
+
+def test_list_entries_payee_contains_ignores_case(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Mercadona", occurred_at=datetime(2026, 10, 10, 12, tzinfo=madrid))
+        _seed_expense(client, payee="Lidl", occurred_at=datetime(2026, 10, 11, 12, tzinfo=madrid))
+        listed = client.get("/api/v1/entries", params={"payee": "mercadona"})
+    assert listed.status_code == 200
+    assert [item["payee"] for item in listed.json()["items"]] == ["Mercadona"]
+
+
+def test_list_entries_payee_does_not_search_notes(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(
+            client,
+            payee="Lidl",
+            notes="Mercadona",
+            occurred_at=datetime(2026, 10, 11, 12, tzinfo=madrid),
+        )
+        listed = client.get("/api/v1/entries", params={"payee": "Mercadona"})
+    assert listed.status_code == 200
+    assert listed.json()["items"] == []
+
+
+def test_list_entries_whitespace_payee_is_omitted(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Shop", occurred_at=datetime(2026, 11, 10, 12, tzinfo=madrid))
+
+        async def _income() -> None:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            async with uow as unit:
+                await unit.entries.add(
+                    LedgerEntry.record_income(
+                        money=Money(cents=180000),
+                        payee="Job",
+                        category="Salary",
+                        occurred_at=datetime(2026, 11, 10, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.commit()
+
+        asyncio.run(_income())
+        listed = client.get("/api/v1/entries", params={"payee": "   "})
+    assert listed.status_code == 200
+    assert {item["payee"] for item in listed.json()["items"]} == {"Shop", "Job"}
+
+
+def test_list_entries_payee_spans_months(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        _seed_expense(client, payee="Mercadona", occurred_at=datetime(2026, 10, 10, 12, tzinfo=madrid))
+        _seed_expense(client, payee="Mercadona", occurred_at=datetime(2025, 3, 10, 12, tzinfo=madrid))
+        listed = client.get("/api/v1/entries", params={"payee": "Mercadona"})
+    assert listed.status_code == 200
+    assert {item["payee"] for item in listed.json()["items"]} == {"Mercadona"}
+    assert len(listed.json()["items"]) == 2
+
+
+def test_list_entries_cursor_stays_on_payee(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+        for index in range(12):
+            _seed_expense(
+                client,
+                payee="Mercadona",
+                occurred_at=datetime(2026, 3, 1, 12, tzinfo=madrid).replace(day=min(index + 1, 28)),
+            )
+        _seed_expense(client, payee="Lidl", occurred_at=datetime(2025, 1, 15, 12, tzinfo=madrid))
+        first = client.get("/api/v1/entries", params={"payee": "Mercadona", "limit": 8})
+        body = first.json()
+        second = client.get(
+            "/api/v1/entries",
+            params={"payee": "Mercadona", "cursor": body["next_cursor"], "limit": 8},
+        )
+    assert all(item["payee"] == "Mercadona" for item in body["items"])
+    assert all(item["payee"] == "Mercadona" for item in second.json()["items"])
+    assert "Lidl" not in {item["payee"] for item in body["items"] + second.json()["items"]}
 
 
 def test_list_entries_cursor_stays_in_november(tmp_path: Path) -> None:
@@ -558,6 +639,7 @@ def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) 
         home = client.get("/")
         entries = client.get("/entries")
         year = client.get("/year")
+        find = client.get("/find")
         api = client.get("/api/v1/balance")
     assert home.status_code == 200
     assert "text/html" in home.headers["content-type"]
@@ -568,6 +650,9 @@ def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) 
     assert year.status_code == 200
     assert "text/html" in year.headers["content-type"]
     assert "ledger spa" in year.text
+    assert find.status_code == 200
+    assert "text/html" in find.headers["content-type"]
+    assert "ledger spa" in find.text
     assert api.status_code == 200
     assert api.headers["content-type"].startswith("application/json")
     assert "currencies" in api.json()
