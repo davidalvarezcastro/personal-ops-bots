@@ -15,7 +15,7 @@ When the operator opens the app's home view with no extra navigation, the system
 
 #### Scenario: Empty ledger
 - **WHEN** the operator opens home with no stored entries
-- **THEN** home shows the message `No hay datos` rather than a zero EUR summary or an error
+- **THEN** home shows the message `No data` rather than a zero EUR summary or an error
 
 #### Scenario: Notes visible on a listed entry
 - **GIVEN** a recent expense with payee `Mercadillo Navidad` and notes `Panetone y Trenza`
@@ -178,7 +178,7 @@ Home MUST show previous-month, current-month label, and next-month controls in t
 - **THEN** next month is not activatable
 
 ### Requirement: Operator can pick a calendar month
-Activating the month label MUST open a month-level date picker. Choosing a month MUST load that month. When the chosen month has no expense or income, home MUST show the message `No hay datos` and MUST NOT show a zero EUR summary.
+Activating the month label MUST open a month-level date picker. Choosing a month MUST load that month. When the chosen month has no expense or income, home MUST show the message `No data` and MUST NOT show a zero EUR summary.
 
 #### Scenario: Pick October
 - **GIVEN** home shows December 2026
@@ -188,7 +188,7 @@ Activating the month label MUST open a month-level date picker. Choosing a month
 #### Scenario: Pick empty November
 - **GIVEN** November 2026 has no entries
 - **WHEN** the operator selects November 2026 from the month picker
-- **THEN** home shows the message `No hay datos` rather than a zero EUR summary or an error
+- **THEN** home shows the message `No data` rather than a zero EUR summary or an error
 
 ### Requirement: Operator can move between home and year
 The ledger chrome SHALL show three uppercase destinations, `HOME`, `YEAR`, and `FIND`, on home, year, and find. Choosing `HOME` SHALL show the month home. Choosing `YEAR` SHALL show the year insights view. Choosing `FIND` SHALL show the payee find view. The current destination MUST be visually distinct from the others. Capture FABs MUST remain on home and MUST NOT appear on year or find.
@@ -260,7 +260,7 @@ Year SHALL offer three chart modes: expense, income, and both. Default MUST be b
 - **THEN** home’s visible period is March 2026
 
 ### Requirement: Year insights show expense evolution by category
-For the selected year the system SHALL chart monthly expense totals stacked by expense category, one column per calendar month January through December of that year. When both or expense mode is shown, each column MUST show that year’s monthly expense stack. When both mode is shown, each column MUST also show that year’s monthly income as a hollow bar. When income mode is shown, each column MUST show that year’s monthly income as a bar and MUST NOT show expense stacks. When both or expense mode is shown and the immediately previous calendar year has at least one expense in that currency, each column MUST also show that previous year’s monthly expense total as a hollow outline. When that previous year has income and no expense in that currency, or when income mode is shown, the chart MUST NOT show previous-year expense outlines. When both mode is shown, column height MUST be scaled to the peak of this year’s monthly expense, this year’s monthly income, and previous-year monthly expense when that outline is shown, so income and expense heights are proportional. When expense mode is shown, column height MUST be scaled to this year’s monthly expense and previous-year monthly expense. When income mode is shown, column height MUST be scaled to this year’s monthly income. Months with no expense MUST still occupy a column. When the year has no expenses and no income the view MUST show `No hay datos` rather than a zero chart.
+For the selected year the system SHALL chart monthly expense totals stacked by expense category, one column per calendar month January through December of that year. When both or expense mode is shown, each column MUST show that year’s monthly expense stack. When both mode is shown, each column MUST also show that year’s monthly income as a hollow bar. When income mode is shown, each column MUST show that year’s monthly income as a bar and MUST NOT show expense stacks. When both or expense mode is shown and the immediately previous calendar year has at least one expense in that currency, each column MUST also show that previous year’s monthly expense total as a hollow outline. When that previous year has income and no expense in that currency, or when income mode is shown, the chart MUST NOT show previous-year expense outlines. When both mode is shown, column height MUST be scaled to the peak of this year’s monthly expense, this year’s monthly income, and previous-year monthly expense when that outline is shown, so income and expense heights are proportional. When expense mode is shown, column height MUST be scaled to this year’s monthly expense and previous-year monthly expense. When income mode is shown, column height MUST be scaled to this year’s monthly income. Months with no expense MUST still occupy a column. When the year has no expenses and no income the view MUST show `No data` rather than a zero chart.
 
 #### Scenario: Stacked months
 - **GIVEN** Groceries expense in March 2026 and Transport expense in March and April 2026
@@ -269,12 +269,12 @@ For the selected year the system SHALL chart monthly expense totals stacked by e
 
 #### Scenario: Empty year
 - **WHEN** the operator views a calendar year with no expenses and no income
-- **THEN** the view shows `No hay datos`
+- **THEN** the view shows `No data`
 
 #### Scenario: Income-only year is not empty
 - **GIVEN** Salary income in June 2026 and no expenses that year
 - **WHEN** the operator views year 2026
-- **THEN** the view MUST NOT show `No hay datos` and June’s column includes a hollow income bar
+- **THEN** the view MUST NOT show `No data` and June’s column includes a hollow income bar
 
 #### Scenario: Previous-year monthly outline
 - **GIVEN** March 2025 EUR expense of 800 and March 2026 EUR expense of 400
@@ -379,7 +379,7 @@ Activating an expense category in the home summary SHALL show a sheet of expense
 - **THEN** the remaining November Groceries expenses become visible without leaving home
 
 ### Requirement: Year month column opens that month on home
-Activating a year-chart month column SHALL show home for that calendar month in `Europe/Madrid`. An empty month MUST still open home and MUST show `No hay datos`.
+Activating a year-chart month column SHALL show home for that calendar month in `Europe/Madrid`. An empty month MUST still open home and MUST show `No data`.
 
 #### Scenario: March column
 - **GIVEN** year 2026 insights and expenses in March 2026
@@ -389,7 +389,7 @@ Activating a year-chart month column SHALL show home for that calendar month in 
 #### Scenario: Empty February column
 - **GIVEN** year 2026 insights and no entries in February 2026
 - **WHEN** the operator activates the February column
-- **THEN** home shows February 2026 and `No hay datos`
+- **THEN** home shows February 2026 and `No data`
 
 ### Requirement: Year category opens that year’s expenses
 Activating an expense category in the year summary SHALL show a sheet of expenses in that category whose occurrence falls in the selected calendar year, newest first, page size 8 with the same cursor pager as home. Income MUST NOT appear. Closing the sheet MUST leave the operator on year insights.

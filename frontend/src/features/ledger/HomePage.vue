@@ -196,7 +196,7 @@ const deleteMutation = useMutation({
       @pick="setMonth($event)"
       @select-category="openCategory"
     />
-    <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No hay datos</p>
+    <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No data</p>
     <p v-else-if="isBalancePending" class="text-sm uppercase tracking-widest">Loading</p>
     <section v-if="!showNoData">
       <h2 class="mb-4 text-xs font-medium uppercase tracking-[0.2em]">Recent</h2>

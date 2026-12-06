@@ -316,7 +316,7 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
         {{ option === 'both' ? 'Both' : option === 'expense' ? 'Expense' : 'Income' }}
       </button>
     </div>
-    <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No hay datos</p>
+    <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No data</p>
     <p v-else-if="isYearPending" class="text-sm uppercase tracking-widest">Loading</p>
     <article
       v-for="group in currencies"

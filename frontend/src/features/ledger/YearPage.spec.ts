@@ -124,7 +124,7 @@ describe("YearPage", () => {
     await flushPromises();
     expect(api.fetchExpenseYear).toHaveBeenCalledWith("2026");
     expect(wrapper.get('[data-testid="year-label"]').text()).toBe("2026");
-    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No hay datos");
+    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No data");
     expect(wrapper.get('[data-testid="nav-year"]').classes()).toContain("text-black");
     expect(wrapper.get('[data-testid="nav-home"]').classes()).toContain("text-black/45");
     expect(wrapper.find('[data-testid="add-expense"]').exists()).toBe(false);
@@ -307,7 +307,7 @@ describe("YearPage", () => {
     await wrapper.get('[data-testid="year-month-2026-02"]').trigger("click");
     await flushPromises();
     expect(wrapper.get('[data-testid="home"]').text()).toContain("February 2026");
-    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No hay datos");
+    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No data");
   });
 
   it("lists Groceries-only rows from a year category and pages on year", async () => {

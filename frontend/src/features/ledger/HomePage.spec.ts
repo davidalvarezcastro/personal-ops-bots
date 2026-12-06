@@ -89,7 +89,7 @@ describe("HomePage", () => {
     const wrapper = await mountHome();
     await flushPromises();
     expect(wrapper.text()).toContain("December 2026");
-    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No hay datos");
+    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No data");
     expect(wrapper.find('[data-testid="net"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="recent-list"]').exists()).toBe(false);
   });
@@ -158,7 +158,7 @@ describe("HomePage", () => {
     await picker.setValue("2026-11");
     await picker.trigger("change");
     await flushPromises();
-    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No hay datos");
+    expect(wrapper.get('[data-testid="no-data"]').text()).toContain("No data");
   });
 
   it("picking October changes the visible period", async () => {

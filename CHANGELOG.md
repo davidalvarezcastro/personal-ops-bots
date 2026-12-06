@@ -34,7 +34,7 @@ First tagged release of the income/expense bot and ledger web, as running on the
 - Unauthenticated ledger HTTP API and Vue SPA on LAN port 8080.
 - Multi-currency amounts (EUR, USD, GBP, JPY, CNY) with `¥`/`RMB` → CNY and `JP¥` → JPY.
 - Optional notes after `--` on Telegram and on the web.
-- Month navigation on home (occupied-month chevrons, month picker, “No hay datos”).
+- Month navigation on home (occupied-month chevrons, month picker, “No data”).
 - Edit merchant and notes without moving the occurrence month; `updated_at` records the last change.
 - Occurrence date on each home row (`15 OCT 2026`, Europe/Madrid).
 
