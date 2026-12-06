@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from income_expense_bot.application.unity_of_work import AbstractUnitOfWork
 from income_expense_bot.infrastructure.persistence.ledger_entry_repository import SqlAlchemyLedgerEntryRepository
+from income_expense_bot.infrastructure.persistence.recurring_rule_repository import SqlAlchemyRecurringRuleRepository
 
 
 class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
@@ -15,6 +16,7 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
     async def __aenter__(self) -> SqlAlchemyUnitOfWork:
         self._session = self._session_factory()
         self.entries = SqlAlchemyLedgerEntryRepository(session=self._session)
+        self.rules = SqlAlchemyRecurringRuleRepository(session=self._session)
         return self
 
     async def __aexit__(

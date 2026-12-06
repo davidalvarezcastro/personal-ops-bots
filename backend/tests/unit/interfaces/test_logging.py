@@ -56,6 +56,8 @@ async def test_expense_command_logs_fields(monkeypatch: MonkeyPatch) -> None:
         expense_handler=RecordExpenseHandler(uow),
         income_handler=RecordIncomeHandler(uow),
         balance_query=LedgerBalanceQueryService(FakeReadModel(), today_provider=lambda: date(2026, 11, 6)),
+        uow=uow,
+        today_provider=lambda: date(2026, 11, 6),
     )
 
     async def reply(_text: str) -> None:
@@ -77,6 +79,8 @@ async def test_help_command_logged(monkeypatch: MonkeyPatch) -> None:
         expense_handler=RecordExpenseHandler(uow),
         income_handler=RecordIncomeHandler(uow),
         balance_query=LedgerBalanceQueryService(FakeReadModel(), today_provider=lambda: date(2026, 11, 6)),
+        uow=uow,
+        today_provider=lambda: date(2026, 11, 6),
     )
 
     async def reply(_text: str) -> None:

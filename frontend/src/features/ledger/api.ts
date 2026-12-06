@@ -1,4 +1,4 @@
-import type { Balance, EntryPage, EntryType, ExpenseYear, LedgerEntry } from "./types";
+import type { Balance, EntryPage, EntryType, ExpenseYear, LedgerEntry, RecurringRule } from "./types";
 
 export function resolveApiBase(value: string | undefined): string {
   return value?.trim() ?? "";
@@ -99,4 +99,43 @@ export function patchEntry(
 
 export function deleteEntry(id: string): Promise<void> {
   return request<void>(`/api/v1/entries/${id}`, { method: "DELETE" });
+}
+
+export function fetchRecurring(): Promise<RecurringRule[]> {
+  return request<RecurringRule[]>("/api/v1/recurring");
+}
+
+export function createRecurring(body: {
+  type: EntryType;
+  amount: string;
+  payee: string;
+  day_of_month: number;
+  category?: string;
+  currency?: string;
+  notes?: string;
+  enabled?: boolean;
+}): Promise<RecurringRule> {
+  return request<RecurringRule>("/api/v1/recurring", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function patchRecurring(
+  id: string,
+  body: {
+    amount?: string;
+    currency?: string;
+    payee?: string;
+    category?: string;
+    notes?: string;
+    day_of_month?: number;
+    enabled?: boolean;
+  },
+): Promise<RecurringRule> {
+  return request<RecurringRule>(`/api/v1/recurring/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteRecurring(id: string): Promise<void> {
+  return request<void>(`/api/v1/recurring/${id}`, { method: "DELETE" });
 }

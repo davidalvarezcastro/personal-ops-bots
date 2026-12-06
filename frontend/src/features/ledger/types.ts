@@ -43,6 +43,21 @@ export interface LedgerEntry {
   occurred_at: string;
   created_at: string;
   updated_at: string;
+  source_rule_id?: string | null;
+}
+
+export interface RecurringRule {
+  id: string;
+  type: EntryType;
+  amount_cents: number;
+  currency: string;
+  payee: string;
+  notes: string;
+  category: string;
+  day_of_month: number;
+  enabled: boolean;
+  created_on: string;
+  next_due: string;
 }
 
 export interface EntryPage {

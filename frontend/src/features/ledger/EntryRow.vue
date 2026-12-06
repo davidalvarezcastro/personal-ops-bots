@@ -14,7 +14,14 @@ const emit = defineEmits<{ edit: [] }>();
       @click="emit('edit')"
     >
       <div class="min-w-0">
-        <p class="truncate font-medium">{{ entry.payee }}</p>
+        <p class="truncate font-medium">
+          {{ entry.payee }}
+          <span
+            v-if="entry.source_rule_id"
+            class="ml-2 text-[10px] uppercase tracking-[0.18em] text-black/45"
+            data-testid="entry-auto"
+          >AUTO</span>
+        </p>
         <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="occurred-at">
           {{ formatOccurrenceDate(entry.occurred_at) }}
         </p>

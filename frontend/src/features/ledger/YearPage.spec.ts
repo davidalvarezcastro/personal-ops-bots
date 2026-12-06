@@ -128,6 +128,7 @@ describe("YearPage", () => {
     expect(wrapper.get('[data-testid="nav-year"]').classes()).toContain("text-black");
     expect(wrapper.get('[data-testid="nav-home"]').classes()).toContain("text-black/45");
     expect(wrapper.find('[data-testid="add-expense"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="entry-auto"]').exists()).toBe(false);
   });
 
   it("charts stacked months and a year summary", async () => {

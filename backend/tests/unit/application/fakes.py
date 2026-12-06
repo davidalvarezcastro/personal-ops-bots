@@ -1,9 +1,12 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from income_expense_bot.application.unity_of_work import AbstractUnitOfWork
+from income_expense_bot.domain.exception.ledger import DuplicateRecurringRuleError
 from income_expense_bot.domain.model.entry_type import EntryType
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
+from income_expense_bot.domain.model.recurring_rule import RecurringRule
 from income_expense_bot.domain.repository.ledger_entry_repository import AbstractLedgerEntryRepository
+from income_expense_bot.domain.repository.recurring_rule_repository import AbstractRecurringRuleRepository
 
 
 class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
@@ -70,9 +73,54 @@ class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
         self.items = [item for item in self.items if item.id != entry.id]
 
 
+class InMemoryRecurringRuleRepository(AbstractRecurringRuleRepository):
+    def __init__(self) -> None:
+        super().__init__()
+        self.items: list[RecurringRule] = []
+
+    async def _add(self, rule: RecurringRule) -> None:
+        for existing in self.items:
+            if existing.conflicts_with(rule):
+                raise DuplicateRecurringRuleError("recurring rule already exists")
+        self.items.append(rule)
+
+    async def get(self, rule_id: str) -> RecurringRule | None:
+        return next((item for item in self.items if item.id == rule_id), None)
+
+    async def list_all(self) -> list[RecurringRule]:
+        rows = list(self.items)
+        rows.sort(key=lambda item: (item.created_on, item.id), reverse=True)
+        return rows
+
+    async def list_due(self, today: date) -> list[RecurringRule]:
+        return [item for item in self.items if item.enabled and item.next_due <= today]
+
+    async def find_identity(
+        self,
+        *,
+        entry_type: EntryType,
+        payee_fold: str,
+        day_of_month: int,
+    ) -> RecurringRule | None:
+        return next(
+            (
+                item
+                for item in self.items
+                if item.type is entry_type
+                and item.payee_fold == payee_fold
+                and item.day_of_month == day_of_month
+            ),
+            None,
+        )
+
+    async def remove(self, rule: RecurringRule) -> None:
+        self.items = [item for item in self.items if item.id != rule.id]
+
+
 class FakeUnitOfWork(AbstractUnitOfWork):
     def __init__(self) -> None:
         self.entries = InMemoryLedgerEntryRepository()
+        self.rules = InMemoryRecurringRuleRepository()
         self.committed = False
         self.rolled_back = False
 

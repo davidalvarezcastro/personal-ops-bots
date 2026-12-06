@@ -32,6 +32,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     occurred_at: "2026-10-15T12:00:00+00:00",
     created_at: "2026-10-15T12:00:00+00:00",
     updated_at: "2026-10-15T12:00:00+00:00",
+    source_rule_id: null,
     ...partial,
   };
 }

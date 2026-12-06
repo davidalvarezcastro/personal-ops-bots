@@ -21,4 +21,15 @@ Commands:
 /balance [<start_date>] [<end_date>]
   Show net and totals by category. Dates are YYYY-MM-DD.
   No dates: current calendar month (Europe/Madrid).
+
+/recurring
+  List recurring rules (created and next due).
+
+/recurring add <expense|income> <amount> [<currency>] [<category>] <payee...> <day> [-- <notes...>]
+  Create a monthly rule. Day is 1-28.
+
+/recurring edit <id> <amount> [<currency>] [<category>] <payee...> <day> [-- <notes...>]
+/recurring on <id>
+/recurring off <id>
+/recurring del <id>
 """

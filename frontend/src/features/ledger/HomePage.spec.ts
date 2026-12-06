@@ -31,6 +31,7 @@ function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): L
     occurred_at: "2026-11-07T10:00:00+00:00",
     created_at: "2026-11-07T10:00:00+00:00",
     updated_at: "2026-11-07T10:00:00+00:00",
+    source_rule_id: null,
     ...partial,
   };
 }
@@ -102,6 +103,21 @@ describe("HomePage", () => {
     const wrapper = await mountHome();
     await flushPromises();
     expect(wrapper.get('[data-testid="recent-list"]').findAll("li")).toHaveLength(8);
+  });
+
+  it("marks auto-posted rows and not manual ones", async () => {
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [
+        entry({ id: "g", payee: "Gym", source_rule_id: "rule-1" }),
+        entry({ id: "m", payee: "Mercadona", source_rule_id: null }),
+      ],
+      next_cursor: null,
+    });
+    const wrapper = await mountHome();
+    await flushPromises();
+    const rows = wrapper.get('[data-testid="recent-list"]').findAll("li");
+    expect(rows[0].get('[data-testid="entry-auto"]').text()).toBe("AUTO");
+    expect(rows[1].find('[data-testid="entry-auto"]').exists()).toBe(false);
   });
 
   it("does not list November rows on December home", async () => {

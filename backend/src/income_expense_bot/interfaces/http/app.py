@@ -15,14 +15,20 @@ from fastapi.staticfiles import StaticFiles
 
 from income_expense_bot.application.commands import (
     ChangeEntryCategoryCommand,
+    CreateRecurringRuleCommand,
     DeleteLedgerEntryCommand,
+    DeleteRecurringRuleCommand,
     RecordExpenseCommand,
     RecordIncomeCommand,
+    UpdateRecurringRuleCommand,
 )
 from income_expense_bot.application.handler.change_entry_category import ChangeEntryCategoryHandler
+from income_expense_bot.application.handler.create_recurring_rule import CreateRecurringRuleHandler
 from income_expense_bot.application.handler.delete_ledger_entry import DeleteLedgerEntryHandler
+from income_expense_bot.application.handler.delete_recurring_rule import DeleteRecurringRuleHandler
 from income_expense_bot.application.handler.record_expense import RecordExpenseHandler
 from income_expense_bot.application.handler.record_income import RecordIncomeHandler
+from income_expense_bot.application.handler.update_recurring_rule import UpdateRecurringRuleHandler
 from income_expense_bot.application.query.balance import LedgerBalanceQueryService
 from income_expense_bot.application.query.entries import LedgerEntryListQueryService, OccupiedMonthsQueryService
 from income_expense_bot.application.query.expense_year import ExpenseYearQueryService, parse_calendar_year
@@ -34,6 +40,7 @@ from income_expense_bot.application.query.period import (
 )
 from income_expense_bot.config import Config
 from income_expense_bot.domain.exception.ledger import (
+    DuplicateRecurringRuleError,
     EntryNotFoundError,
     InvalidAmountError,
     InvalidCategoryError,
@@ -41,7 +48,9 @@ from income_expense_bot.domain.exception.ledger import (
     InvalidCursorError,
     InvalidDateFormatError,
     InvalidDateRangeError,
+    InvalidDayOfMonthError,
     MissingPayeeError,
+    RecurringRuleNotFoundError,
 )
 from income_expense_bot.domain.model.category import UNCATEGORIZED, catalog_for
 from income_expense_bot.domain.model.currency import currency_or_default
@@ -62,9 +71,13 @@ from income_expense_bot.interfaces.http.schemas import (
     EntryPatch,
     ExpenseYearOut,
     OccupiedMonthsOut,
+    RecurringCreate,
+    RecurringOut,
+    RecurringPatch,
     balance_to_out,
     entry_to_out,
     expense_year_to_out,
+    recurring_to_out,
 )
 
 
@@ -108,6 +121,18 @@ def create_app(config: Config | None = None) -> FastAPI:
     @application.exception_handler(EntryNotFoundError)
     async def _not_found(_request: Request, exc: EntryNotFoundError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=404)
+
+    @application.exception_handler(RecurringRuleNotFoundError)
+    async def _rule_not_found(_request: Request, exc: RecurringRuleNotFoundError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=404)
+
+    @application.exception_handler(DuplicateRecurringRuleError)
+    async def _duplicate_rule(_request: Request, exc: DuplicateRecurringRuleError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+
+    @application.exception_handler(InvalidDayOfMonthError)
+    async def _bad_day(_request: Request, exc: InvalidDayOfMonthError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=400)
 
     @application.exception_handler(InvalidCategoryError)
     async def _bad_category(_request: Request, exc: InvalidCategoryError) -> JSONResponse:
@@ -257,6 +282,86 @@ def create_app(config: Config | None = None) -> FastAPI:
     @application.delete("/api/v1/entries/{entry_id}", status_code=204)
     async def delete_entry(request: Request, entry_id: str) -> None:
         await DeleteLedgerEntryHandler(_uow(request)).handle(DeleteLedgerEntryCommand(entry_id=entry_id))
+
+    def _rule_money_and_category(
+        *,
+        entry_type: EntryType,
+        amount: str,
+        currency: str | None,
+        category: str | None,
+    ) -> tuple[Money, str]:
+        money = Money.parse(amount, currency=currency_or_default(currency))
+        raw_category = category.strip() if category else UNCATEGORIZED
+        lookup = {name.casefold(): name for name in catalog_for(entry_type)}
+        canonical = lookup.get(raw_category.casefold())
+        if canonical is None:
+            raise InvalidCategoryError(f"category is not allowed for {entry_type}: {raw_category}")
+        return money, canonical
+
+    @application.get("/api/v1/recurring", response_model=list[RecurringOut])
+    async def list_recurring(request: Request) -> list[RecurringOut]:
+        uow = _uow(request)
+        async with uow as unit:
+            rules = await unit.rules.list_all()
+        return [recurring_to_out(rule) for rule in rules]
+
+    @application.post("/api/v1/recurring", response_model=RecurringOut, status_code=201)
+    async def create_recurring(request: Request, body: RecurringCreate) -> RecurringOut:
+        entry_type = EntryType(body.type)
+        money, category = _rule_money_and_category(
+            entry_type=entry_type,
+            amount=body.amount,
+            currency=body.currency,
+            category=body.category,
+        )
+        rule = await CreateRecurringRuleHandler(_uow(request)).handle(
+            CreateRecurringRuleCommand(
+                entry_type=entry_type,
+                amount_cents=money.cents,
+                currency=money.currency,
+                payee=body.payee,
+                category=category,
+                day_of_month=body.day_of_month,
+                notes=(body.notes or "").strip(),
+                enabled=body.enabled,
+            )
+        )
+        return recurring_to_out(rule)
+
+    @application.patch("/api/v1/recurring/{rule_id}", response_model=RecurringOut)
+    async def patch_recurring(request: Request, rule_id: str, body: RecurringPatch) -> RecurringOut:
+        uow = _uow(request)
+        async with uow as unit:
+            current = await unit.rules.get(rule_id)
+        if current is None:
+            raise RecurringRuleNotFoundError(f"rule not found: {rule_id}")
+        amount_cents = None
+        currency = body.currency if "currency" in body.model_fields_set else None
+        if "amount" in body.model_fields_set and body.amount is not None:
+            money = Money.parse(body.amount, currency=currency_or_default(currency or current.currency))
+            amount_cents = money.cents
+            currency = money.currency
+        await UpdateRecurringRuleHandler(uow).handle(
+            UpdateRecurringRuleCommand(
+                rule_id=rule_id,
+                amount_cents=amount_cents,
+                currency=currency,
+                payee=body.payee if "payee" in body.model_fields_set else None,
+                category=body.category if "category" in body.model_fields_set else None,
+                notes=body.notes if "notes" in body.model_fields_set else None,
+                day_of_month=body.day_of_month if "day_of_month" in body.model_fields_set else None,
+                enabled=body.enabled if "enabled" in body.model_fields_set else None,
+            )
+        )
+        async with uow as unit:
+            updated = await unit.rules.get(rule_id)
+        if updated is None:
+            raise RecurringRuleNotFoundError(f"rule not found: {rule_id}")
+        return recurring_to_out(updated)
+
+    @application.delete("/api/v1/recurring/{rule_id}", status_code=204)
+    async def delete_recurring(request: Request, rule_id: str) -> None:
+        await DeleteRecurringRuleHandler(_uow(request)).handle(DeleteRecurringRuleCommand(rule_id=rule_id))
 
     @application.get("/api/v1/categories")
     async def list_categories(type: str = Query(..., alias="type")) -> dict[str, Any]:

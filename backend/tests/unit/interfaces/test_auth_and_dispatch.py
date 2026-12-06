@@ -25,6 +25,8 @@ async def _dispatcher(uow: FakeUnitOfWork | None = None) -> tuple[TelegramDispat
         expense_handler=RecordExpenseHandler(uow),
         income_handler=RecordIncomeHandler(uow),
         balance_query=LedgerBalanceQueryService(FakeReadModel(), today_provider=lambda: date(2026, 11, 6)),
+        uow=uow,
+        today_provider=lambda: date(2026, 11, 6),
     )
     return dispatcher, uow
 

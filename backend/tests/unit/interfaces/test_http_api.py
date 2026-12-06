@@ -640,6 +640,7 @@ def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) 
         entries = client.get("/entries")
         year = client.get("/year")
         find = client.get("/find")
+        auto = client.get("/auto")
         api = client.get("/api/v1/balance")
     assert home.status_code == 200
     assert "text/html" in home.headers["content-type"]
@@ -653,7 +654,78 @@ def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) 
     assert find.status_code == 200
     assert "text/html" in find.headers["content-type"]
     assert "ledger spa" in find.text
+    assert auto.status_code == 200
+    assert "text/html" in auto.headers["content-type"]
+    assert "ledger spa" in auto.text
     assert api.status_code == 200
     assert api.headers["content-type"].startswith("application/json")
     assert "currencies" in api.json()
+
+
+def test_recurring_http_crud_and_source_rule_id(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "income_expense_bot.application.handler.create_recurring_rule.calendar_today",
+        lambda: __import__("datetime").date(2026, 12, 6),
+    )
+    monkeypatch.setattr(
+        "income_expense_bot.application.handler.update_recurring_rule.calendar_today",
+        lambda: __import__("datetime").date(2026, 12, 6),
+    )
+    with _client(tmp_path) as client:
+        created = client.post(
+            "/api/v1/recurring",
+            json={
+                "type": "expense",
+                "amount": "45",
+                "payee": "Gym",
+                "category": "Subscriptions",
+                "day_of_month": 1,
+            },
+        )
+        assert created.status_code == 201
+        rule = created.json()
+        assert rule["payee"] == "Gym"
+        assert rule["created_on"] == "2026-12-06"
+        assert rule["next_due"] == "2027-01-01"
+        listed = client.get("/api/v1/recurring")
+        assert listed.status_code == 200
+        assert listed.json()[0]["next_due"] == "2027-01-01"
+        dup = client.post(
+            "/api/v1/recurring",
+            json={"type": "expense", "amount": "45", "payee": "Gym", "day_of_month": 1},
+        )
+        assert dup.status_code == 400
+        paused = client.patch(f"/api/v1/recurring/{rule['id']}", json={"enabled": False})
+        assert paused.status_code == 200
+        assert paused.json()["enabled"] is False
+        missing = client.patch("/api/v1/recurring/missing", json={"enabled": False})
+        assert missing.status_code == 404
+        today_rule = client.post(
+            "/api/v1/recurring",
+            json={
+                "type": "expense",
+                "amount": "9",
+                "payee": "Coffee",
+                "category": "Food & Drinks",
+                "day_of_month": 6,
+            },
+        )
+        assert today_rule.status_code == 201
+        entries = client.get("/api/v1/entries").json()["items"]
+        coffee = next(item for item in entries if item["payee"] == "Coffee")
+        assert coffee["source_rule_id"] == today_rule.json()["id"]
+        manual = client.post(
+            "/api/v1/entries",
+            json={"type": "expense", "amount": "12,50", "payee": "Mercadona", "category": "Groceries"},
+        )
+        assert manual.json()["source_rule_id"] is None
+        deleted = client.delete(f"/api/v1/recurring/{today_rule.json()['id']}")
+        assert deleted.status_code == 204
+        still = client.get("/api/v1/entries").json()["items"]
+        assert any(item["payee"] == "Coffee" for item in still)
+
+
+def test_http_app_does_not_start_recurring_ticker(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        assert getattr(client.app.state, "recurring_task", None) is None
 

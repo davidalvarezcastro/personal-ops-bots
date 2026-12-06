@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from income_expense_bot.application.query.balance import BalanceResult
 from income_expense_bot.application.query.expense_year import ExpenseYearResult
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
+from income_expense_bot.domain.model.recurring_rule import RecurringRule
 
 
 class BalanceCategoryOut(BaseModel):
@@ -44,6 +45,7 @@ class EntryOut(BaseModel):
     occurred_at: datetime
     created_at: datetime
     updated_at: datetime
+    source_rule_id: str | None = None
 
 
 class EntryPageOut(BaseModel):
@@ -95,6 +97,57 @@ class EntryPatch(BaseModel):
     notes: str | None = None
 
 
+class RecurringOut(BaseModel):
+    id: str
+    type: str
+    amount_cents: int
+    currency: str
+    payee: str
+    notes: str
+    category: str
+    day_of_month: int
+    enabled: bool
+    created_on: date
+    next_due: date
+
+
+class RecurringCreate(BaseModel):
+    type: Literal["expense", "income"]
+    amount: str
+    payee: str
+    day_of_month: int
+    category: str | None = None
+    currency: str | None = None
+    notes: str | None = None
+    enabled: bool = True
+
+
+class RecurringPatch(BaseModel):
+    amount: str | None = None
+    currency: str | None = None
+    payee: str | None = None
+    category: str | None = None
+    notes: str | None = None
+    day_of_month: int | None = None
+    enabled: bool | None = None
+
+
+def recurring_to_out(rule: RecurringRule) -> RecurringOut:
+    return RecurringOut(
+        id=rule.id,
+        type=str(rule.type),
+        amount_cents=rule.amount_cents,
+        currency=rule.currency,
+        payee=rule.payee,
+        notes=rule.notes,
+        category=rule.category,
+        day_of_month=rule.day_of_month,
+        enabled=rule.enabled,
+        created_on=rule.created_on,
+        next_due=rule.next_due,
+    )
+
+
 def entry_to_out(entry: LedgerEntry) -> EntryOut:
     return EntryOut(
         id=entry.id,
@@ -108,6 +161,7 @@ def entry_to_out(entry: LedgerEntry) -> EntryOut:
         occurred_at=entry.occurred_at,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
+        source_rule_id=entry.source_rule_id,
     )
 
 

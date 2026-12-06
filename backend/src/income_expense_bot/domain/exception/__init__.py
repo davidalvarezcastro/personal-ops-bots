@@ -1,4 +1,5 @@
 from income_expense_bot.domain.exception.ledger import (
+    DuplicateRecurringRuleError,
     EntryNotFoundError,
     InvalidAmountError,
     InvalidCategoryError,
@@ -6,11 +7,14 @@ from income_expense_bot.domain.exception.ledger import (
     InvalidCursorError,
     InvalidDateFormatError,
     InvalidDateRangeError,
+    InvalidDayOfMonthError,
     MissingPayeeError,
+    RecurringRuleNotFoundError,
     UnauthorizedError,
 )
 
 __all__ = [
+    "DuplicateRecurringRuleError",
     "EntryNotFoundError",
     "InvalidAmountError",
     "InvalidCategoryError",
@@ -18,6 +22,8 @@ __all__ = [
     "InvalidCursorError",
     "InvalidDateFormatError",
     "InvalidDateRangeError",
+    "InvalidDayOfMonthError",
     "MissingPayeeError",
+    "RecurringRuleNotFoundError",
     "UnauthorizedError",
 ]
