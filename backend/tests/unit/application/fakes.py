@@ -25,6 +25,7 @@ class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
         occurred_from: datetime | None = None,
         occurred_before: datetime | None = None,
         category: str | None = None,
+        payee_contains: str | None = None,
     ) -> list[LedgerEntry]:
         rows = [item for item in self.items if item.type is not EntryType.TRANSFER]
         if occurred_from is not None:
@@ -33,6 +34,9 @@ class InMemoryLedgerEntryRepository(AbstractLedgerEntryRepository):
             rows = [item for item in rows if item.occurred_at < occurred_before]
         if category is not None:
             rows = [item for item in rows if item.type is EntryType.EXPENSE and item.category == category]
+        if payee_contains is not None:
+            needle = payee_contains.casefold()
+            rows = [item for item in rows if needle in item.payee.casefold()]
         rows.sort(key=lambda item: (item.occurred_at, item.id), reverse=True)
         if after is not None:
             occurred_at, entry_id = after

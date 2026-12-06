@@ -5,6 +5,7 @@ import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
+import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
 import YearPage from "./YearPage.vue";
 import { UNCATEGORIZED_FILL, type ExpenseYear } from "./types";
@@ -53,6 +54,7 @@ function ledgerRouter() {
     routes: [
       { path: "/", component: HomePage },
       { path: "/year", component: YearPage },
+      { path: "/find", component: FindPage },
     ],
   });
 }

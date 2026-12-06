@@ -42,6 +42,7 @@ export function fetchEntries(
   start?: string,
   end?: string,
   category?: string,
+  payee?: string,
 ): Promise<EntryPage> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) {
@@ -55,6 +56,9 @@ export function fetchEntries(
   }
   if (category) {
     params.set("category", category);
+  }
+  if (payee) {
+    params.set("payee", payee);
   }
   return request<EntryPage>(`/api/v1/entries?${params.toString()}`);
 }

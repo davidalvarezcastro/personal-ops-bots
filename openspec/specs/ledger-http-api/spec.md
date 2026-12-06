@@ -61,7 +61,7 @@ The system SHALL list stored expense and income entries over HTTP, newest occurr
 - **THEN** that expense is present
 
 ### Requirement: HTTP continues an entry list with a cursor
-The system SHALL continue a list using an opaque cursor from the previous page, not a numeric offset. A request that sends that cursor MUST return older entries and MUST NOT repeat the previous page. When no older entries remain, the response MUST omit a next cursor. When the first page used a date period, the continuation MUST use the same period and MUST NOT return entries outside it.
+The system SHALL continue a list using an opaque cursor from the previous page, not a numeric offset. A request that sends that cursor MUST return older entries and MUST NOT repeat the previous page. When no older entries remain, the response MUST omit a next cursor. When the first page used a date period, the continuation MUST use the same period and MUST NOT return entries outside it. When the first page used a payee query, the continuation MUST use the same payee match and MUST NOT return entries that fail it.
 
 #### Scenario: Second page via cursor
 - **GIVEN** twelve persisted expenses with distinct occurrence times
@@ -77,6 +77,11 @@ The system SHALL continue a list using an opaque cursor from the previous page, 
 - **GIVEN** twelve November 2026 expenses and older October expenses
 - **WHEN** a client lists November with start `2026-11-01` and end `2026-11-30`, then continues with the returned cursor and the same dates
 - **THEN** every item on the second page occurred in November 2026
+
+#### Scenario: Cursor stays on payee match
+- **GIVEN** twelve Mercadona expenses and older Lidl expenses
+- **WHEN** a client lists with payee `Mercadona`, then continues with the returned cursor and the same payee
+- **THEN** every item on the second page has payee containing `Mercadona`
 
 ### Requirement: HTTP can list expenses in a category for a period
 When a client lists entries with an expense category name and a start and end date, the result MUST include only expenses whose category matches that name and whose occurrence falls in that period (`Europe/Madrid`, inclusive dates). Income and other categories MUST be omitted. An unknown category name MUST be rejected without listing. Omitting category MUST keep the existing unfiltered list.
@@ -94,6 +99,29 @@ When a client lists entries with an expense category name and a start and end da
 - **GIVEN** a Groceries expense and a Salary income in November 2026
 - **WHEN** a client lists November with no category
 - **THEN** both items are present
+
+### Requirement: HTTP can list entries whose payee contains text
+When a client lists entries with a non-empty payee query, the result MUST include only expense and income whose payee contains that text, ignoring letter case, newest occurrence first. Transfers MUST stay omitted. Notes MUST NOT affect the match. Omitting payee, or sending only whitespace, MUST keep the existing unfiltered list. The query MAY combine with a date period; when dates are omitted the list MUST stay unbounded in time except for the payee match.
+
+#### Scenario: Contains match ignores case
+- **GIVEN** an expense with payee `Mercadona` and an expense with payee `Lidl`
+- **WHEN** a client lists entries with payee `mercadona`
+- **THEN** Mercadona is present and Lidl is absent
+
+#### Scenario: Notes are not searched
+- **GIVEN** an expense with payee `Lidl` and notes `Mercadona`
+- **WHEN** a client lists entries with payee `Mercadona`
+- **THEN** that Lidl expense is absent
+
+#### Scenario: Whitespace payee is omitted
+- **GIVEN** a Groceries expense and a Salary income
+- **WHEN** a client lists entries with payee consisting of spaces
+- **THEN** both items are present
+
+#### Scenario: Payee match without dates spans months
+- **GIVEN** a Mercadona expense in October 2026 and a Mercadona expense in March 2025
+- **WHEN** a client lists entries with payee `Mercadona` and no start or end
+- **THEN** both expenses are present
 
 ### Requirement: HTTP can record expense and income
 The system SHALL persist an expense or income over HTTP when the body includes type, a valid amount, a non-empty payee or source, and a category allowed for that type (or omit category to store `Uncategorized`). Amount parsing MUST match Telegram (comma or dot, fraction digits allowed for that currency). Currency MAY be an ISO code, catalog symbol, or listed alias (`RMB`, `JP¥`, `¥`); when omitted it MUST be `EUR`. Aliases MUST store the matching ISO code. Optional `notes` MUST be stored as given after trim; when omitted or blank, stored notes MUST be empty.
@@ -172,7 +200,7 @@ The system SHALL remove a persisted expense or income over HTTP when the id exis
 - **THEN** the system MUST notify that the entry was not found
 
 ### Requirement: HTTP process serves the SPA on the same origin
-When the HTTP process is started with the built web assets present, it SHALL serve the ledger SPA for browser navigations that are not ledger API paths. `/api/v1` routes MUST keep their JSON behavior. A client that requests `/`, `/year`, or `/entries` MUST receive the SPA document so Vue history routing works. API calls from that origin MUST succeed without a separate CORS origin.
+When the HTTP process is started with the built web assets present, it SHALL serve the ledger SPA for browser navigations that are not ledger API paths. `/api/v1` routes MUST keep their JSON behavior. A client that requests `/`, `/year`, `/find`, or `/entries` MUST receive the SPA document so Vue history routing works. API calls from that origin MUST succeed without a separate CORS origin.
 
 #### Scenario: Home document
 - **WHEN** a client GET `/` with no credentials
@@ -184,6 +212,10 @@ When the HTTP process is started with the built web assets present, it SHALL ser
 
 #### Scenario: Year document
 - **WHEN** a client GET `/year`
+- **THEN** the response is the SPA HTML
+
+#### Scenario: Find document
+- **WHEN** a client GET `/find`
 - **THEN** the response is the SPA HTML
 
 #### Scenario: API still JSON

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from income_expense_bot.domain.model.entry_type import EntryType
@@ -30,6 +30,7 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
         occurred_from: datetime | None = None,
         occurred_before: datetime | None = None,
         category: str | None = None,
+        payee_contains: str | None = None,
     ) -> list[LedgerEntry]:
         stmt = (
             select(LedgerEntry)
@@ -45,6 +46,13 @@ class SqlAlchemyLedgerEntryRepository(AbstractLedgerEntryRepository):
             stmt = stmt.where(
                 ledger_entries_table.c.type == EntryType.EXPENSE,
                 ledger_entries_table.c.category == category,
+            )
+        if payee_contains is not None:
+            escaped = (
+                payee_contains.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            )
+            stmt = stmt.where(
+                func.lower(ledger_entries_table.c.payee).like(f"%{escaped.casefold()}%", escape="\\")
             )
         if after is not None:
             occurred_at, entry_id = after

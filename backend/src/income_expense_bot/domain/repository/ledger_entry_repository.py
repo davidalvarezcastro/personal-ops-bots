@@ -29,6 +29,7 @@ class AbstractLedgerEntryRepository(ABC):
         occurred_from: datetime | None = None,
         occurred_before: datetime | None = None,
         category: str | None = None,
+        payee_contains: str | None = None,
     ) -> list[LedgerEntry]: ...
 
     @abstractmethod
