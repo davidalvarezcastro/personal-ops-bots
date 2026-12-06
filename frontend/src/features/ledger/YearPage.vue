@@ -25,8 +25,14 @@ import {
 
 const router = useRouter();
 const queryClient = useQueryClient();
+type SeriesMode = "both" | "expense" | "income";
+
 const selectedYear = ref(madridYear());
+const series = ref<SeriesMode>("both");
 const yearInput = ref<HTMLInputElement | null>(null);
+const showExpense = computed(() => series.value !== "income");
+const showIncome = computed(() => series.value !== "expense");
+const showBoth = computed(() => series.value === "both");
 const categoryFilter = ref<string | null>(null);
 const extraCategoryEntries = ref<LedgerEntry[]>([]);
 const editing = ref<LedgerEntry | null>(null);
@@ -80,7 +86,7 @@ function priorExpense(currency: string): number | null {
 }
 
 function showPriorOutline(currency: string): boolean {
-  return priorExpense(currency) !== null;
+  return showExpense.value && priorExpense(currency) !== null;
 }
 
 function goPrev() {
@@ -170,14 +176,24 @@ function priorMonthExpense(currency: string, month: string): number {
   return priorGroup(currency)?.months.find((bucket) => bucket.month === key)?.expense_cents ?? 0;
 }
 
-function columnPeak(group: CurrencyExpenseYear): number {
+function expensePeak(group: CurrencyExpenseYear): number {
   const prior = priorGroup(group.currency);
   const priorMax = prior ? Math.max(0, ...prior.months.map((bucket) => bucket.expense_cents)) : 0;
-  return Math.max(
-    1,
-    ...group.months.map((bucket) => Math.max(bucket.expense_cents, bucket.income_cents)),
-    priorMax,
-  );
+  return Math.max(0, ...group.months.map((bucket) => bucket.expense_cents), priorMax);
+}
+
+function incomePeak(group: CurrencyExpenseYear): number {
+  return Math.max(0, ...group.months.map((bucket) => bucket.income_cents));
+}
+
+function columnPeak(group: CurrencyExpenseYear): number {
+  if (series.value === "income") {
+    return Math.max(1, incomePeak(group));
+  }
+  if (series.value === "expense") {
+    return Math.max(1, expensePeak(group));
+  }
+  return Math.max(1, expensePeak(group), incomePeak(group));
 }
 
 function monthlyAverage(group: CurrencyExpenseYear): number {
@@ -208,9 +224,16 @@ function isCurrentMonth(bucketMonth: string): boolean {
   return bucketMonth === madridYearMonth();
 }
 
+function monthTick(bucketMonth: string): string {
+  return MONTH_TICKS[Number(bucketMonth.slice(5, 7)) - 1] ?? bucketMonth;
+}
+
 function monthTitle(group: CurrencyExpenseYear, bucket: CurrencyExpenseYear["months"][number]): string {
-  const tick = MONTH_TICKS[Number(bucket.month.slice(5, 7)) - 1] ?? bucket.month;
-  return `${tick} · ${formatCents(bucket.expense_cents, group.currency)}`;
+  return `${monthTick(bucket.month)} · ${formatCents(bucket.expense_cents, group.currency)}`;
+}
+
+function incomeTitle(group: CurrencyExpenseYear, bucket: CurrencyExpenseYear["months"][number]): string {
+  return `${monthTick(bucket.month)} · Income · ${formatCents(bucket.income_cents, group.currency)}`;
 }
 
 function sliceHeight(amount: number, monthTotal: number): string {
@@ -280,6 +303,19 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
         </svg>
       </button>
     </div>
+    <div v-if="!showNoData && !isYearPending" class="flex justify-center gap-8" data-testid="year-series">
+      <button
+        v-for="option in (['expense', 'both', 'income'] as const)"
+        :key="option"
+        type="button"
+        class="text-[11px] uppercase tracking-[0.25em]"
+        :class="series === option ? 'text-black' : 'cursor-pointer text-black/45'"
+        :data-testid="'year-series-' + option"
+        @click="series = option"
+      >
+        {{ option === 'both' ? 'Both' : option === 'expense' ? 'Expense' : 'Income' }}
+      </button>
+    </div>
     <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No hay datos</p>
     <p v-else-if="isYearPending" class="text-sm uppercase tracking-widest">Loading</p>
     <article
@@ -303,10 +339,13 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
             class="absolute inset-0 rounded-sm"
             :class="isCurrentMonth(bucket.month) ? 'bg-black/[0.08]' : 'bg-black/[0.035]'"
           />
-          <div class="relative z-10 h-full w-full">
+          <div class="relative z-10 h-full w-full overflow-hidden">
             <div
-              class="absolute bottom-0 left-0 right-0 flex flex-col justify-end overflow-hidden rounded-sm"
+              v-if="showExpense"
+              class="absolute bottom-0 left-0 right-0 z-20 flex flex-col justify-end overflow-hidden rounded-sm"
               :style="{ height: monthHeight(bucket.expense_cents, columnPeak(group)) }"
+              :title="monthTitle(group, bucket)"
+              :data-testid="'year-month-stack-' + bucket.month"
             >
               <div
                 v-for="slice in slicesForMonth(group, bucket.expense_by_category)"
@@ -317,9 +356,11 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
               />
             </div>
             <div
-              v-if="bucket.income_cents > 0"
-              class="pointer-events-none absolute bottom-0 left-0 right-0 border border-black bg-transparent"
+              v-if="showIncome && bucket.income_cents > 0"
+              class="absolute bottom-0 left-0 right-0 z-10"
+              :class="showBoth ? 'border border-black bg-transparent' : 'bg-black'"
               :style="{ height: monthHeight(bucket.income_cents, columnPeak(group)) }"
+              :title="incomeTitle(group, bucket)"
               :data-testid="'year-month-income-' + bucket.month"
             />
             <div
@@ -338,7 +379,11 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
           :class="isCurrentMonth(`${selectedYear}-${String(index + 1).padStart(2, '0')}`) ? 'text-black' : 'text-black/40'"
         >{{ tick }}</span>
       </div>
-      <ul class="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-[11px] uppercase tracking-widest" data-testid="year-legend">
+      <ul
+        v-if="showExpense"
+        class="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-[11px] uppercase tracking-widest"
+        data-testid="year-legend"
+      >
         <li v-for="name in stackCategories(group)" :key="name" class="flex items-center gap-2">
           <span class="inline-block h-2.5 w-2.5 rounded-sm" :class="fillFor(name, group)" />
           {{ name }}
@@ -347,11 +392,22 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
       <p class="mt-8 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-range">
         Jan–Dec {{ selectedYear }}
       </p>
-      <p class="mt-2 text-4xl font-normal tracking-tight" data-testid="year-expense">
+      <p
+        v-if="showExpense"
+        class="mt-2 text-4xl font-normal tracking-tight"
+        data-testid="year-expense"
+      >
         {{ formatCents(group.expense_cents, group.currency) }}
       </p>
+      <p
+        v-else
+        class="mt-2 text-4xl font-normal tracking-tight"
+        data-testid="year-income"
+      >
+        {{ formatCents(group.income_cents, group.currency) }}
+      </p>
       <button
-        v-if="uncategorizedShare(group)"
+        v-if="showExpense && uncategorizedShare(group)"
         type="button"
         class="mt-2 cursor-pointer text-left text-[11px] uppercase tracking-[0.18em] text-black/45"
         data-testid="year-uncategorized-share"
@@ -359,26 +415,42 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
       >
         Uncategorized · {{ uncategorizedShare(group) }}
       </button>
-      <p class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-income">
+      <p
+        v-if="showBoth"
+        class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        data-testid="year-income"
+      >
         Income · {{ formatCents(group.income_cents, group.currency) }}
       </p>
-      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-net">
+      <p
+        v-if="showBoth"
+        class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        data-testid="year-net"
+      >
         Net · {{ formatCents(group.net_cents, group.currency) }}
       </p>
-      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-avg">
+      <p
+        v-if="showExpense"
+        class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        data-testid="year-avg"
+      >
         Avg · {{ formatCents(monthlyAverage(group), group.currency) }}
       </p>
-      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-peak">
+      <p
+        v-if="showExpense"
+        class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        data-testid="year-peak"
+      >
         Peak · {{ monthLabel(`${peakMonth(group).month}-01`) }} · {{ formatCents(peakMonth(group).expense_cents, group.currency) }}
       </p>
       <p
-        v-if="priorExpense(group.currency) !== null"
+        v-if="showExpense && priorExpense(group.currency) !== null"
         class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45"
         data-testid="year-prior"
       >
         {{ previousYear }} · {{ formatCents(priorExpense(group.currency) ?? 0, group.currency) }}
       </p>
-      <div data-testid="year-categories">
+      <div v-if="showExpense" data-testid="year-categories">
         <CategoryShareList
           :rows="group.expense_by_category"
           :total-cents="group.expense_cents"
