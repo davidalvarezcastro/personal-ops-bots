@@ -5,6 +5,7 @@ import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
+import AutoPage from "./AutoPage.vue";
 import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
 import YearPage from "./YearPage.vue";
@@ -19,6 +20,7 @@ vi.mock("./api", () => ({
   patchEntry: vi.fn(),
   deleteEntry: vi.fn(),
   fetchExpenseYear: vi.fn(),
+  fetchRecurring: vi.fn(),
 }));
 
 const emptyYear: ExpenseYear = { year: 2026, start: "2026-01-01", end: "2026-12-31", currencies: [] };
@@ -55,6 +57,7 @@ function ledgerRouter() {
       { path: "/", component: HomePage },
       { path: "/year", component: YearPage },
       { path: "/find", component: FindPage },
+      { path: "/auto", component: AutoPage },
     ],
   });
 }

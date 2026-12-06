@@ -1,15 +1,18 @@
 import asyncio
 from calendar import monthrange
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 
+from income_expense_bot.application.handler.post_due_recurring import PostDueRecurringHandler
 from income_expense_bot.config import Config
+from income_expense_bot.domain.model.entry_type import EntryType
 from income_expense_bot.domain.model.ledger_entry import LedgerEntry
 from income_expense_bot.domain.model.money import Money
+from income_expense_bot.domain.model.recurring_rule import RecurringRule
 from income_expense_bot.infrastructure.unity_of_work import SqlAlchemyUnitOfWork
 from income_expense_bot.interfaces.http.app import create_app
 
@@ -698,6 +701,32 @@ def test_recurring_http_crud_and_source_rule_id(tmp_path: Path, monkeypatch: Mon
         paused = client.patch(f"/api/v1/recurring/{rule['id']}", json={"enabled": False})
         assert paused.status_code == 200
         assert paused.json()["enabled"] is False
+
+        async def _seed_due() -> str:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            due = RecurringRule.create(
+                entry_type=EntryType.EXPENSE,
+                money=Money(cents=900),
+                payee="Netflix",
+                category="Subscriptions",
+                day_of_month=6,
+                today=date(2026, 12, 6),
+            )
+            async with uow as unit:
+                await unit.rules.add(due)
+                await unit.commit()
+            return due.id
+
+        netflix_id = asyncio.run(_seed_due())
+        assert client.patch(f"/api/v1/recurring/{netflix_id}", json={"enabled": False}).json()["enabled"] is False
+
+        async def _tick() -> None:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            await PostDueRecurringHandler(uow, today_provider=lambda: date(2026, 12, 6)).handle()
+
+        asyncio.run(_tick())
+        assert "Netflix" not in [item["payee"] for item in client.get("/api/v1/entries").json()["items"]]
+
         missing = client.patch("/api/v1/recurring/missing", json={"enabled": False})
         assert missing.status_code == 404
         today_rule = client.post(
@@ -714,6 +743,19 @@ def test_recurring_http_crud_and_source_rule_id(tmp_path: Path, monkeypatch: Mon
         entries = client.get("/api/v1/entries").json()["items"]
         coffee = next(item for item in entries if item["payee"] == "Coffee")
         assert coffee["source_rule_id"] == today_rule.json()["id"]
+        nomina = client.post(
+            "/api/v1/recurring",
+            json={
+                "type": "income",
+                "amount": "1800",
+                "payee": "Nomina",
+                "category": "Salary",
+                "day_of_month": 6,
+            },
+        )
+        assert nomina.status_code == 201
+        eur = next(row for row in client.get("/api/v1/balance").json()["currencies"] if row["currency"] == "EUR")
+        assert eur["income_cents"] == 180000
         manual = client.post(
             "/api/v1/entries",
             json={"type": "expense", "amount": "12,50", "payee": "Mercadona", "category": "Groceries"},

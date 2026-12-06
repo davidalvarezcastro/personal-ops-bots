@@ -23,7 +23,7 @@ The system SHALL persist a recurring rule over HTTP when the body includes type,
 - **THEN** the system MUST NOT persist a second rule
 
 ### Requirement: HTTP can update a recurring rule
-The system SHALL change a stored rule's amount, currency, payee, category, notes, day of month, or enabled flag over HTTP without rewriting entries already posted by that rule. Duplicate type, payee, and day after the update MUST be rejected. Unknown id MUST be reported as not found.
+The system SHALL change a stored rule's amount, currency, payee, category, notes, day of month, or enabled flag over HTTP without rewriting entries already posted by that rule. Type MUST NOT change. Duplicate type, payee, and day after the update MUST be rejected. Unknown id MUST be reported as not found.
 
 #### Scenario: Pause via HTTP
 - **GIVEN** an enabled `Gym` rule

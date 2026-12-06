@@ -95,6 +95,24 @@ async def test_edit_amount_leaves_old_entry() -> None:
     assert uow.rules.items[0].amount_cents == 5000
 
 
+async def test_due_income_posts_income_entry() -> None:
+    uow = FakeUnitOfWork()
+    await CreateRecurringRuleHandler(uow, today_provider=lambda: date(2026, 12, 1)).handle(
+        CreateRecurringRuleCommand(
+            entry_type=EntryType.INCOME,
+            amount_cents=180000,
+            payee="Nomina",
+            category="Salary",
+            day_of_month=1,
+        )
+    )
+    entry = uow.entries.items[0]
+    assert entry.type is EntryType.INCOME
+    assert entry.payee == "Nomina"
+    assert entry.amount_cents == 180000
+    assert entry.source_rule_id == uow.rules.items[0].id
+
+
 async def test_delete_rule_keeps_entries() -> None:
     uow = FakeUnitOfWork()
     await CreateRecurringRuleHandler(uow, today_provider=lambda: date(2026, 11, 1)).handle(

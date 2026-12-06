@@ -5,7 +5,9 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
 import AutoPage from "./AutoPage.vue";
+import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
+import YearPage from "./YearPage.vue";
 import type { RecurringRule } from "./types";
 
 vi.mock("./api", () => ({
@@ -42,6 +44,8 @@ function ledgerRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: HomePage },
+      { path: "/year", component: YearPage },
+      { path: "/find", component: FindPage },
       { path: "/auto", component: AutoPage },
     ],
   });
@@ -106,5 +110,22 @@ describe("AutoPage", () => {
     await flushPromises();
     expect(api.createRecurring).toHaveBeenCalled();
     expect(wrapper.text()).toContain("Gym");
+  });
+
+  it("edits decimal amount not raw minor units", async () => {
+    vi.mocked(api.fetchRecurring).mockResolvedValue([gym]);
+    vi.mocked(api.patchRecurring).mockResolvedValue({ ...gym, amount_cents: 4500 });
+    const wrapper = await mountAuto();
+    await flushPromises();
+    await wrapper.get("[data-testid=auto-edit]").trigger("click");
+    await flushPromises();
+    expect((wrapper.get("[data-testid=auto-amount]").element as HTMLInputElement).value).toBe("45,00");
+    expect(wrapper.get("[data-testid=auto-type]").attributes("disabled")).toBeDefined();
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(api.patchRecurring).toHaveBeenCalledWith(
+      "rule-1",
+      expect.objectContaining({ amount: "45,00", payee: "Gym", day_of_month: 1 }),
+    );
   });
 });

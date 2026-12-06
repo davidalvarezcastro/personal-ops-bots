@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import * as api from "./api";
 import CaptureSheet from "./CaptureSheet.vue";
+import AutoPage from "./AutoPage.vue";
 import FindPage from "./FindPage.vue";
 import HomePage from "./HomePage.vue";
 import type { Balance, LedgerEntry } from "./types";
@@ -18,6 +19,10 @@ vi.mock("./api", () => ({
   patchEntry: vi.fn(),
   deleteEntry: vi.fn(),
   fetchExpenseYear: vi.fn(),
+  fetchRecurring: vi.fn(),
+  createRecurring: vi.fn(),
+  patchRecurring: vi.fn(),
+  deleteRecurring: vi.fn(),
 }));
 
 function entry(partial: Partial<LedgerEntry> & { id: string; payee: string }): LedgerEntry {
@@ -58,6 +63,7 @@ async function mountHome(path = "/") {
       { path: "/", component: HomePage },
       { path: "/year", component: HomePage },
       { path: "/find", component: FindPage },
+      { path: "/auto", component: AutoPage },
     ],
   });
   await router.push(path);
@@ -80,6 +86,7 @@ describe("HomePage", () => {
     vi.mocked(api.createEntry).mockResolvedValue(entry({ id: "new", payee: "Mercadona", category: "Groceries", amount_cents: 1250 }));
     vi.mocked(api.patchEntry).mockResolvedValue(entry({ id: "1", payee: "Shop", category: "Transport" }));
     vi.mocked(api.deleteEntry).mockResolvedValue(undefined);
+    vi.mocked(api.fetchRecurring).mockResolvedValue([]);
   });
 
   afterEach(() => {

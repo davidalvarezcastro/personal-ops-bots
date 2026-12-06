@@ -64,12 +64,17 @@ async def run_recurring_ticker(
     *,
     interval: float = 3600,
 ) -> None:
-    await handler.handle()
     while not stop.is_set():
+        try:
+            await handler.handle()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            get_logger(__name__).exception("recurring.tick_failed")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
         except TimeoutError:
-            await handler.handle()
+            continue
         else:
             break
 

@@ -6,6 +6,7 @@ import { createRecurring, deleteRecurring, fetchCategories, fetchRecurring, patc
 import LedgerNav from "./LedgerNav.vue";
 import {
   CURRENCIES,
+  amountInputFromCents,
   formatCents,
   formatOccurrenceDate,
   type EntryType,
@@ -56,7 +57,7 @@ function openEdit(rule: RecurringRule) {
   creating.value = false;
   editing.value = rule;
   entryType.value = rule.type;
-  amount.value = String(rule.amount_cents);
+  amount.value = amountInputFromCents(rule.amount_cents, rule.currency);
   payee.value = rule.payee;
   notes.value = rule.notes;
   category.value = rule.category;
@@ -66,7 +67,7 @@ function openEdit(rule: RecurringRule) {
 }
 
 function calendarLabel(day: string) {
-  return formatOccurrenceDate(`${day}T12:00:00+01:00`);
+  return formatOccurrenceDate(day);
 }
 
 const saveMutation = useMutation({
@@ -160,7 +161,12 @@ const deleteMutation = useMutation({
       <form class="w-full border-t border-black bg-white p-6" @submit.prevent="saveMutation.mutate()">
         <h2 class="text-xs font-medium uppercase tracking-[0.25em]">{{ editing ? "Edit rule" : "New rule" }}</h2>
         <label class="mt-5 block text-xs uppercase tracking-widest">Type
-          <select v-model="entryType" class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none" data-testid="auto-type">
+          <select
+            v-model="entryType"
+            class="mt-2 w-full border-b border-black bg-transparent py-2 outline-none"
+            data-testid="auto-type"
+            :disabled="editing !== null"
+          >
             <option value="expense">expense</option>
             <option value="income">income</option>
           </select>

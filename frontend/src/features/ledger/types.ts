@@ -106,6 +106,17 @@ export const STACK_FILLS = [
   "bg-[#65A30D]",
 ] as const;
 
+export function amountInputFromCents(cents: number, currency = "EUR"): string {
+  const exponent = EXPONENTS[currency] ?? 2;
+  if (exponent === 0) {
+    return String(cents);
+  }
+  const factor = 10 ** exponent;
+  const whole = Math.trunc(cents / factor);
+  const rest = String(Math.abs(cents) % factor).padStart(exponent, "0");
+  return `${whole},${rest}`;
+}
+
 export function formatCents(cents: number, currency = "EUR"): string {
   const sign = cents < 0 ? "-" : "";
   const abs = Math.abs(cents);
@@ -113,10 +124,7 @@ export function formatCents(cents: number, currency = "EUR"): string {
   if (exponent === 0) {
     return `${sign}${abs} ${currency}`;
   }
-  const factor = 10 ** exponent;
-  const whole = Math.floor(abs / factor);
-  const rest = String(abs % factor).padStart(exponent, "0");
-  return `${sign}${whole},${rest} ${currency}`;
+  return `${sign}${amountInputFromCents(abs, currency)} ${currency}`;
 }
 
 export function monthLabel(start: string): string {
@@ -216,6 +224,13 @@ export function monthBounds(yearMonth: string): { start: string; end: string } {
 }
 
 export function formatOccurrenceDate(iso: string): string {
+  const calendar = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (calendar) {
+    const year = Number(calendar[1]);
+    const month = Number(calendar[2]);
+    const day = Number(calendar[3]);
+    return formatOccurrenceDate(new Date(Date.UTC(year, month - 1, day, 12)).toISOString());
+  }
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Madrid",
     day: "numeric",

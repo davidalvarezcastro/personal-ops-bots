@@ -94,3 +94,20 @@ async def test_recurring_ticker_posts_due_rule() -> None:
     await task
     assert len(uow.entries.items) == 1
     assert uow.entries.items[0].payee == "Gym"
+
+
+async def test_recurring_ticker_keeps_running_after_failure() -> None:
+    calls = {"n": 0}
+
+    class BoomThenOk:
+        async def handle(self) -> None:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("tick boom")
+
+    stop = asyncio.Event()
+    task = asyncio.create_task(run_recurring_ticker(BoomThenOk(), stop, interval=0.01))  # type: ignore[arg-type]
+    await asyncio.sleep(0.05)
+    stop.set()
+    await task
+    assert calls["n"] >= 2

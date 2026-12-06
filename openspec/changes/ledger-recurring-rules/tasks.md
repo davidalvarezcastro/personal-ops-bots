@@ -9,7 +9,7 @@
 
 ## 2. Due posts
 
-- [x] 2.1 Implement `PostDueRecurringHandler`: enabled rules with `next_due <= today` post via existing record handlers (Madrid noon occurrence), log a structured event without the bot token, advance next due; loop for catch-up. Verify two missed months post two entries; disabled November is skipped; enable on 6 Dec sets next due 1 Jan with no backfill; edit amount leaves old entry; delete rule keeps entries; auto-post does not call Telegram send.
+- [x] 2.1 Implement `PostDueRecurringHandler`: enabled rules with `next_due <= today` post via `persist_expense` / `persist_income` in the same UoW (Madrid noon occurrence), log a structured event without the bot token, advance next due; loop for catch-up. Verify two missed months post two entries; income due posts income; disabled November is skipped; enable on 6 Dec sets next due 1 Jan with no backfill; edit amount leaves old entry; delete rule keeps entries; auto-post does not call Telegram send.
 
 ## 3. HTTP API
 
@@ -19,11 +19,11 @@
 ## 4. Telegram and bot tick
 
 - [x] 4.1 Add `/recurring` list/add/edit/on/off/del for allowlisted operators; help and `MENU_COMMANDS` include it. Verify help lists `/recurring`; unauthorized `/recurring` is silent; list shows Gym and next due.
-- [x] 4.2 Start an hourly asyncio tick (and one run at startup) in the bot process only. Verify a due rule posts when the tick runs; HTTP process does not start the ticker.
+- [x] 4.2 Start an hourly asyncio tick (and one run at startup) in the bot process only. A failed tick MUST log and retry. Verify a due rule posts when the tick runs; a boom on the first tick still runs a later tick; HTTP process does not start the ticker.
 
 ## 5. Web AUTO and badge
 
-- [x] 5.1 Add `AUTO` to `LedgerNav` (`/auto`, `nav-auto`) and `AutoPage`: list type/amount/currency/payee/category/day/enabled/created/next; create/edit/pause/resume/delete; no FABs; empty `No data`. Verify Gym created + next dates; empty copy; create from AUTO lists the rule; FABs absent.
+- [x] 5.1 Add `AUTO` to `LedgerNav` (`/auto`, `nav-auto`) and `AutoPage`: list type/amount/currency/payee/category/day/enabled/created/next; create/edit/pause/resume/delete; decimal amount on edit; type locked on edit; no FABs; empty `No data`. Verify Gym created + next dates; empty copy; create from AUTO lists the rule; edit shows `45,00`; FABs absent.
 - [x] 5.2 Add `source_rule_id` on the frontend entry type. `EntryRow` shows `AUTO` when it is set. Verify HOME auto Gym has the badge, manual Mercadona does not; YEAR chart/summary has no `AUTO` text. From `frontend/`, `pnpm type-check` then `pnpm test`; both succeed.
 
 ## Workflow follow-up

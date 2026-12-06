@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Operator can manage recurring rules on AUTO
-The ledger SHALL offer an `AUTO` view that lists recurring rules with type, amount, currency, payee, category, day of month, enabled state, created calendar day, and next due calendar day. The operator MUST create, edit, pause, resume, and delete rules there. Capture FABs MUST NOT appear on AUTO. Empty AUTO MUST show `No data`.
+The ledger SHALL offer an `AUTO` view that lists recurring rules with type, amount, currency, payee, category, day of month, enabled state, created calendar day, and next due calendar day. The operator MUST create, edit, pause, resume, and delete rules there. Amount fields MUST use capture decimal text, not minor units. Type MUST be set on create only. Capture FABs MUST NOT appear on AUTO. Empty AUTO MUST show `No data`.
 
 #### Scenario: List shows created and next
 - **GIVEN** an enabled `Gym` rule created 1 November 2026 next due 1 January 2027
@@ -17,6 +17,16 @@ The ledger SHALL offer an `AUTO` view that lists recurring rules with type, amou
 #### Scenario: Create from AUTO
 - **WHEN** the operator creates an enabled expense rule for `Gym` of 45 EUR on day 1 from AUTO
 - **THEN** AUTO lists that rule
+
+#### Scenario: Edit keeps decimal amount
+- **GIVEN** a 45 EUR `Gym` rule
+- **WHEN** the operator opens that rule to edit
+- **THEN** the amount field shows `45,00` and saving without a change MUST NOT store 4500 EUR
+
+#### Scenario: Type locked on edit
+- **GIVEN** an expense `Gym` rule
+- **WHEN** the operator opens that rule to edit
+- **THEN** the type control MUST NOT change the stored type
 
 ### Requirement: Movement rows mark auto-posted entries
 HOME and FIND movement rows MUST show an `AUTO` badge when the listed entry has a generating-rule id. Manual rows MUST NOT show that badge. YEAR stacks, month totals, prior-year outlines, and year titles MUST NOT show the badge.

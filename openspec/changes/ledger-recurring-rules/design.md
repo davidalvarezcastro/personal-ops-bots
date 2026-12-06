@@ -22,7 +22,7 @@ See proposal.md for why. Ledger writes go through `RecordExpenseHandler` / `Reco
 
 ## Decisions
 
-1. **`RecurringRule` is not an `EntryType`.** Due posts build `RecordExpenseCommand` / `RecordIncomeCommand` with `occurred_at` = `occurrence_at_madrid_noon(due_day)` and `source_rule_id`. Alternative: a third ledger type — rejected (YEAR, FIND, `/balance` already treat only expense/income).
+1. **`RecurringRule` is not an `EntryType`.** Due posts build `RecordExpenseCommand` / `RecordIncomeCommand` with `occurred_at` = `occurrence_at_madrid_noon(due_day)` and `source_rule_id`, then persist through `persist_expense` / `persist_income` in the **same** UoW as advancing `next_due`. Alternative: call `RecordExpenseHandler.handle` — rejected (nested UoW / two commits). Alternative: a third ledger type — rejected (YEAR, FIND, `/balance` already treat only expense/income).
 
 2. **`source_rule_id` on `LedgerEntry`, optional, no FK.** Survives rule delete so HOME still shows `AUTO`. ALTER existing DBs: `source_rule_id VARCHAR NULL`. Manual records leave it `None`. Extend `_record` / both record commands with the optional id.
 
@@ -32,13 +32,13 @@ See proposal.md for why. Ledger writes go through `RecordExpenseHandler` / `Reco
 
 5. **Catch-up is a while-loop in `PostDueRecurringHandler`.** While enabled and `next_due <= today`, post that day then advance. One SQLite writer plus advancing `next_due` before the next iteration avoids double posts. Tick does not notify Telegram.
 
-6. **Hourly `asyncio` task in the bot process**, started from PTB `post_init`, cancelled on shutdown. Sleep 3600s (and run once at startup). Do not add `python-telegram-bot[job-queue]` / APScheduler. HTTP does not run the ticker; creating a rule due today still posts in the create handler so AUTO/HTTP work without waiting for the bot.
+6. **Hourly `asyncio` task in the bot process**, started from PTB `post_init`, cancelled on shutdown. Sleep 3600s (and run once at startup). A failed tick MUST log `recurring.tick_failed` and MUST NOT cancel the loop (`CancelledError` still stops shutdown). Do not add `python-telegram-bot[job-queue]` / APScheduler. HTTP does not run the ticker; creating a rule due today still posts in the create handler so AUTO/HTTP work without waiting for the bot.
 
 7. **UoW grows `rules`.** `AbstractUnitOfWork` exposes `AbstractRecurringRuleRepository` beside `entries`. SQLAlchemy UoW opens both on the same session.
 
-8. **HTTP `/api/v1/recurring`.** `GET` list, `POST` create, `PATCH` `{id}` amount/currency/payee/category/notes/day/enabled, `DELETE` `{id}`. Unauthenticated like the rest of the ledger. Dates as `YYYY-MM-DD`. `EntryOut.source_rule_id: str | None`. SPA `/auto` is covered by the existing fallback; add a GET `/auto` test next to `/find`.
+8. **HTTP `/api/v1/recurring`.** `GET` list, `POST` create, `PATCH` `{id}` amount/currency/payee/category/notes/day/enabled, `DELETE` `{id}`. PATCH MUST NOT change type. Amount on create/patch is decimal text (`45` / `45,00`), same as entries — never raw minor units. Unauthenticated like the rest of the ledger. Dates as `YYYY-MM-DD`. `EntryOut.source_rule_id: str | None`. SPA `/auto` is covered by the existing fallback; add a GET `/auto` test next to `/find`.
 
-9. **Vue `AutoPage` + nav `AUTO`.** Reuse capture field patterns (amount, currency, payee, category, notes, day 1–28, type, enabled). List created and next with `formatOccurrenceDate`-style Madrid calendar days. `EntryRow` shows `AUTO` when `source_rule_id` is non-null; YEAR does not use `EntryRow`.
+9. **Vue `AutoPage` + nav `AUTO`.** Reuse capture field patterns (amount as decimal text via `amountInputFromCents`, currency, payee, category, notes, day 1–28, enabled). Type is chosen on create and locked on edit. List created and next as Madrid calendar days (`YYYY-MM-DD` into `formatOccurrenceDate`). `EntryRow` shows `AUTO` when `source_rule_id` is non-null; YEAR does not use `EntryRow`.
 
 10. **Telegram `/recurring`.** Default `/recurring` lists payee, type, day, enabled, next due. Subcommands: `add`, `edit`, `on`, `off`, `del` (parse in `parser.py`, dispatch like `/expense`). Help + `MENU_COMMANDS` include it. Unauthorized path unchanged.
 
@@ -48,6 +48,7 @@ See proposal.md for why. Ledger writes go through `RecordExpenseHandler` / `Reco
 - [Two processes tick] → Only the bot ticks. If an operator later starts a second bot, unique next_due updates plus SQLite locking make a duplicate post unlikely; do not run two bots.
 - [Orphan `source_rule_id`] → Badge remains after delete; acceptable per spec.
 - [Hourly lag after midnight] → Startup tick plus hourly sleep; worst case just under one hour unless the process was stopped.
+- [Tick exception] → Log and retry next interval; do not leave the bot running with a dead task.
 
 ## Migration Plan
 

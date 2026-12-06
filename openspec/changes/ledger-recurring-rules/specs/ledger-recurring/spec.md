@@ -94,12 +94,17 @@ While a rule is disabled, due ticks MUST NOT post for it. Enabling it again MUST
 - **THEN** next due is 1 January 2027 and no November or December entry is posted by that action
 
 ### Requirement: Editing a rule changes future posts only
-Changing amount, currency, payee, category, notes, or day of month MUST apply to later due posts. Existing entries posted by that rule MUST keep their stored fields. Changing the day of month of an enabled rule MUST recompute next due to the next occurrence of the new day that is today or later, without rewriting past occurrences.
+Changing amount, currency, payee, category, notes, or day of month MUST apply to later due posts. Type MUST NOT change after create. Existing entries posted by that rule MUST keep their stored fields. Changing the day of month of an enabled rule MUST recompute next due to the next occurrence of the new day that is today or later, without rewriting past occurrences.
 
 #### Scenario: Amount change leaves old gym
 - **GIVEN** a 45 EUR `Gym` rule that already posted 1 November 2026
 - **WHEN** the operator sets the rule amount to 50 EUR
 - **THEN** the November entry remains 45 EUR and the next post uses 50 EUR
+
+#### Scenario: Type stays expense
+- **GIVEN** an expense rule for `Gym`
+- **WHEN** the operator edits that rule
+- **THEN** the stored type remains expense
 
 ### Requirement: Deleting a rule keeps posted entries
 Removing a rule MUST NOT delete or alter ledger entries it already posted. Those entries MAY keep the former rule identity for display.
@@ -126,9 +131,14 @@ An authorized operator SHALL list, add, edit, enable, disable, and delete rules 
 - **THEN** the system MUST NOT list or change rules
 
 ### Requirement: Due tick runs in the bot process
-The bot process SHALL evaluate due rules at least once per hour while it is running. The HTTP process MUST NOT be required for posts to occur.
+The bot process SHALL evaluate due rules at least once per hour while it is running. A failed evaluation MUST NOT stop later ticks while the process is running. The HTTP process MUST NOT be required for posts to occur.
 
 #### Scenario: Hourly catch
 - **GIVEN** an enabled rule whose next due day is today and the bot process is running
 - **WHEN** an hour elapses without a post for that day
 - **THEN** a later tick in that process posts the due entry
+
+#### Scenario: Failed tick still retries
+- **GIVEN** the bot process is running and a due evaluation fails
+- **WHEN** the next hourly interval elapses
+- **THEN** the process evaluates due rules again
