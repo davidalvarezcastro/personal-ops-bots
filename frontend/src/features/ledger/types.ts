@@ -53,12 +53,16 @@ export interface EntryPage {
 export interface MonthExpenseBucket {
   month: string;
   expense_cents: number;
+  income_cents: number;
+  net_cents: number;
   expense_by_category: CategoryTotal[];
 }
 
 export interface CurrencyExpenseYear {
   currency: string;
   expense_cents: number;
+  income_cents: number;
+  net_cents: number;
   expense_by_category: CategoryTotal[];
   months: MonthExpenseBucket[];
 }
