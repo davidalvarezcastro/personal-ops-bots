@@ -10,6 +10,19 @@ and the GitHub Release use that same number.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- HOME and YEAR as one product: month columns open that month on home; year and home expense categories open a recategorize sheet.
+- YEAR cashflow: monthly income overlay, last-year expense outlines, income/net, average, peak month, and Uncategorized share of year expense.
+- FIND: payee contains search across months (page size 8), with the same edit/delete as home.
+- YEAR Expense / Both / Income selector. Both uses one proportional scale; hovering a stack or income bar names that series.
+
+### Changed
+
+- Empty home and year copy is English `No data`.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added
@@ -49,6 +62,7 @@ First tagged release of the income/expense bot and ledger web, as running on the
 - Docker `pnpm build` type-check (`vue-tsc`) for list/spec and year-month parsing.
 - Web process start via `python -m uvicorn` when `uvicorn` is not on `PATH`.
 
-[Unreleased]: https://github.com/davidalvarezcastro/personal-ops-bots/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/davidalvarezcastro/personal-ops-bots/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.2.0
 [1.1.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.1.0
 [1.0.0]: https://github.com/davidalvarezcastro/personal-ops-bots/releases/tag/v1.0.0
