@@ -350,13 +350,15 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
       <p class="mt-2 text-4xl font-normal tracking-tight" data-testid="year-expense">
         {{ formatCents(group.expense_cents, group.currency) }}
       </p>
-      <p
+      <button
         v-if="uncategorizedShare(group)"
-        class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        type="button"
+        class="mt-2 cursor-pointer text-left text-[11px] uppercase tracking-[0.18em] text-black/45"
         data-testid="year-uncategorized-share"
+        @click="openCategory('Uncategorized')"
       >
         Uncategorized · {{ uncategorizedShare(group) }}
-      </p>
+      </button>
       <p class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-income">
         Income · {{ formatCents(group.income_cents, group.currency) }}
       </p>

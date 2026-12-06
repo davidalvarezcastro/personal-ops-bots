@@ -26,6 +26,8 @@ const queryClient = useQueryClient();
 const captureType = ref<EntryType | null>(null);
 const editing = ref<LedgerEntry | null>(null);
 const pendingDelete = ref<LedgerEntry | null>(null);
+const categoryFilter = ref<string | null>(null);
+const extraCategoryEntries = ref<LedgerEntry[]>([]);
 const selectedMonth = computed(
   () => parseYearMonth(typeof route.query.month === "string" ? route.query.month : null) ?? madridYearMonth(),
 );
@@ -37,6 +39,8 @@ function setMonth(yearMonth: string) {
 
 watch(selectedMonth, () => {
   extraEntries.value = [];
+  extraCategoryEntries.value = [];
+  categoryFilter.value = null;
 });
 
 const bounds = computed(() => monthBounds(selectedMonth.value));
@@ -62,6 +66,11 @@ const editCategories = useQuery({
   queryFn: () => fetchCategories(editing.value?.type ?? "expense"),
   enabled: computed(() => editing.value !== null),
 });
+const categoryQuery = useQuery({
+  queryKey: computed(() => ["entries", selectedMonth.value, categoryFilter.value]),
+  queryFn: () => fetchEntries(null, 8, bounds.value.start, bounds.value.end, categoryFilter.value ?? undefined),
+  enabled: computed(() => categoryFilter.value !== null),
+});
 
 const balance = computed(() => balanceQuery.data.value ?? null);
 const isBalancePending = computed(() => balanceQuery.isPending.value);
@@ -70,6 +79,8 @@ const captureCategoryList = computed(() => captureCategories.data.value?.categor
 const editCategoryList = computed(() => editCategories.data.value?.categories ?? ["Uncategorized"]);
 const occupiedMonths = computed(() => monthsQuery.data.value?.months ?? []);
 const rows = computed(() => [...(entriesQuery.data.value?.items ?? []), ...extraEntries.value]);
+const categoryRows = computed(() => [...(categoryQuery.data.value?.items ?? []), ...extraCategoryEntries.value]);
+const categoryNext = computed(() => categoryQuery.data.value?.next_cursor ?? null);
 const showNoData = computed(
   () => !entriesQuery.isPending.value && !balanceQuery.isPending.value && rows.value.length === 0,
 );
@@ -89,9 +100,35 @@ async function loadMore() {
 
 function invalidate() {
   extraEntries.value = [];
+  extraCategoryEntries.value = [];
   void queryClient.invalidateQueries({ queryKey: ["balance"] });
   void queryClient.invalidateQueries({ queryKey: ["entries"] });
   void queryClient.invalidateQueries({ queryKey: ["entry-months"] });
+}
+
+function openCategory(category: string) {
+  extraCategoryEntries.value = [];
+  categoryFilter.value = category;
+}
+
+function closeCategory() {
+  categoryFilter.value = null;
+  extraCategoryEntries.value = [];
+  editing.value = null;
+}
+
+async function loadMoreCategory() {
+  const cursor = categoryNext.value;
+  const category = categoryFilter.value;
+  if (!cursor || !category) {
+    return;
+  }
+  const page = await fetchEntries(cursor, 8, bounds.value.start, bounds.value.end, category);
+  extraCategoryEntries.value = [...extraCategoryEntries.value, ...page.items];
+  await queryClient.setQueryData(["entries", selectedMonth.value, category], {
+    items: categoryQuery.data.value?.items ?? [],
+    next_cursor: page.next_cursor,
+  });
 }
 
 function goPrev() {
@@ -157,6 +194,7 @@ const deleteMutation = useMutation({
       @prev="goPrev"
       @next="goNext"
       @pick="setMonth($event)"
+      @select-category="openCategory"
     />
     <p v-if="showNoData" class="text-sm uppercase tracking-widest" data-testid="no-data">No hay datos</p>
     <p v-else-if="isBalancePending" class="text-sm uppercase tracking-widest">Loading</p>
@@ -197,6 +235,37 @@ const deleteMutation = useMutation({
       >
         +
       </button>
+    </div>
+    <div
+      v-if="categoryFilter"
+      class="fixed inset-0 z-10 flex items-end bg-black/40"
+      data-testid="home-category-sheet"
+    >
+      <div class="max-h-[80vh] w-full overflow-y-auto border-t border-black bg-white p-6">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-medium uppercase tracking-[0.25em]">{{ categoryFilter }}</h2>
+          <button type="button" class="cursor-pointer text-xs uppercase tracking-widest" data-testid="close-category" @click="closeCategory">
+            Close
+          </button>
+        </div>
+        <ul class="mt-4 divide-y divide-black/10" data-testid="home-category-list">
+          <EntryRow
+            v-for="entry in categoryRows"
+            :key="entry.id"
+            :entry="entry"
+            @edit="editing = entry"
+          />
+        </ul>
+        <button
+          v-if="categoryNext"
+          type="button"
+          class="mt-6 w-full cursor-pointer border border-black py-3 text-xs uppercase tracking-[0.2em]"
+          data-testid="home-see-more"
+          @click="loadMoreCategory"
+        >
+          See more
+        </button>
+      </div>
     </div>
     <CaptureSheet
       :open="captureType !== null"

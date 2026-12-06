@@ -15,6 +15,7 @@ const emit = defineEmits<{
   prev: [];
   next: [];
   pick: [yearMonth: string];
+  selectCategory: [category: string];
 }>();
 
 const monthInput = ref<HTMLInputElement | null>(null);
@@ -108,6 +109,9 @@ function onPick(event: Event) {
             :rows="group.expense_by_category"
             :total-cents="group.expense_cents"
             :currency="group.currency"
+            clickable
+            testid-prefix="home-category-"
+            @select="emit('selectCategory', $event)"
           />
         </div>
         <ul
