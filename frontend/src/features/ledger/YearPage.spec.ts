@@ -494,6 +494,68 @@ describe("YearPage", () => {
     expect(wrapper.get('[data-testid="year-uncategorized-share"]').text()).toContain("25%");
   });
 
+  it("opens Uncategorized sheet from the year share figure", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-03"] });
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 1000,
+          income_cents: 0,
+          net_cents: -1000,
+          expense_by_category: [
+            { category: "Groceries", amount_cents: 750 },
+            { category: "Uncategorized", amount_cents: 250 },
+          ],
+          months: monthBuckets({ "2026-03": { cents: 1000, category: "Groceries" } }),
+        },
+      ],
+    });
+    vi.mocked(api.fetchEntries).mockResolvedValue({
+      items: [
+        {
+          id: "u1",
+          type: "expense",
+          amount_cents: 150,
+          currency: "EUR",
+          payee: "Unknown 1",
+          notes: "",
+          category: "Uncategorized",
+          payment_method: "card",
+          occurred_at: "2026-03-10T12:00:00+00:00",
+          created_at: "2026-03-10T12:00:00+00:00",
+          updated_at: "2026-03-10T12:00:00+00:00",
+        },
+        {
+          id: "u2",
+          type: "expense",
+          amount_cents: 100,
+          currency: "EUR",
+          payee: "Unknown 2",
+          notes: "",
+          category: "Uncategorized",
+          payment_method: "card",
+          occurred_at: "2026-03-09T12:00:00+00:00",
+          created_at: "2026-03-09T12:00:00+00:00",
+          updated_at: "2026-03-09T12:00:00+00:00",
+        },
+      ],
+      next_cursor: null,
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    await wrapper.get('[data-testid="year-uncategorized-share"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-page"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="year-category-sheet"]').text()).toContain("Unknown 1");
+    expect(wrapper.get('[data-testid="year-category-sheet"]').text()).toContain("Unknown 2");
+    expect(wrapper.get('[data-testid="year-category-sheet"]').text()).not.toContain("Groceries");
+    expect(api.fetchEntries).toHaveBeenCalledWith(null, 8, "2026-01-01", "2026-12-31", "Uncategorized");
+  });
+
   it("shows average 50 and March peak for 400 plus 200", async () => {
     vi.mocked(api.fetchExpenseYear).mockResolvedValue({
       year: 2026,

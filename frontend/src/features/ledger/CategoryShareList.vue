@@ -8,6 +8,7 @@ const props = defineProps<{
   totalCents: number;
   currency: string;
   clickable?: boolean;
+  testidPrefix?: string;
 }>();
 
 const emit = defineEmits<{
@@ -25,7 +26,7 @@ const names = computed(() => props.rows.map((row) => row.category));
         :type="clickable ? 'button' : undefined"
         class="w-full text-left"
         :class="clickable ? 'cursor-pointer' : undefined"
-        :data-testid="clickable ? 'year-category-' + row.category : undefined"
+        :data-testid="clickable ? (testidPrefix ?? 'year-category-') + row.category : undefined"
         @click="clickable ? emit('select', row.category) : undefined"
       >
         <div class="flex items-baseline justify-between gap-3">

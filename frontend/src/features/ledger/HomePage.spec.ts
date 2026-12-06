@@ -565,5 +565,63 @@ describe("HomePage", () => {
     expect(expenses).not.toContain("Salary");
     expect(wrapper.get('[data-testid="income-categories"]').text()).toContain("Salary");
     expect(wrapper.get('[data-testid="income-categories"]').text()).not.toContain("Groceries");
+    expect(wrapper.get('[data-testid="home-category-Groceries"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="home-category-Transport"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="home-category-Salary"]').exists()).toBe(false);
+  });
+
+  it("lists November Groceries only from a home category sheet and pages on home", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-11"] });
+    vi.mocked(api.fetchBalance).mockResolvedValue({
+      start: "2026-11-01",
+      end: "2026-11-30",
+      currencies: [
+        {
+          currency: "EUR",
+          income_cents: 180000,
+          expense_cents: 1500,
+          net_cents: 178500,
+          expense_by_category: [
+            { category: "Groceries", amount_cents: 1000 },
+            { category: "Transport", amount_cents: 500 },
+          ],
+          income_by_category: [{ category: "Salary", amount_cents: 180000 }],
+        },
+      ],
+    });
+    const first = Array.from({ length: 8 }, (_, index) =>
+      entry({
+        id: `g${index}`,
+        payee: `Groc ${index}`,
+        category: "Groceries",
+        occurred_at: "2026-11-10T12:00:00+00:00",
+      }),
+    );
+    vi.mocked(api.fetchEntries)
+      .mockResolvedValueOnce({
+        items: [
+          entry({ id: "mix", payee: "Shop", category: "Groceries" }),
+          entry({ id: "bus", payee: "Bus", category: "Transport" }),
+        ],
+        next_cursor: null,
+      })
+      .mockResolvedValueOnce({ items: first, next_cursor: "c1" })
+      .mockResolvedValueOnce({
+        items: [entry({ id: "g8", payee: "Groc 8", category: "Groceries" })],
+        next_cursor: null,
+      });
+    const wrapper = await mountHome("/?month=2026-11");
+    await flushPromises();
+    await wrapper.get('[data-testid="home-category-Groceries"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="home"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="home-category-sheet"]').text()).toContain("Groc 0");
+    expect(wrapper.get('[data-testid="home-category-sheet"]').text()).not.toContain("Bus");
+    expect(wrapper.get('[data-testid="home-category-sheet"]').text()).not.toContain("Salary");
+    expect(api.fetchEntries).toHaveBeenCalledWith(null, 8, "2026-11-01", "2026-11-30", "Groceries");
+    await wrapper.get('[data-testid="home-see-more"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="home"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="home-category-sheet"]').text()).toContain("Groc 8");
   });
 });
