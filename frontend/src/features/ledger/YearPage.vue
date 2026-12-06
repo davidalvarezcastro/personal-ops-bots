@@ -14,7 +14,9 @@ import {
   formatCents,
   madridYear,
   madridYearMonth,
+  monthLabel,
   occupiedYears,
+  sharePercent,
   yearBounds,
   type CategoryTotal,
   type CurrencyExpenseYear,
@@ -70,11 +72,15 @@ const categoryNext = computed(() => categoryQuery.data.value?.next_cursor ?? nul
 const editCategoryList = computed(() => editCategories.data.value?.categories ?? ["Uncategorized"]);
 
 function priorExpense(currency: string): number | null {
-  if (!canPrev.value) {
+  const cents = priorGroup(currency)?.expense_cents ?? 0;
+  if (cents <= 0) {
     return null;
   }
-  const group = priorYearQuery.data.value?.currencies.find((item) => item.currency === currency);
-  return group?.expense_cents ?? null;
+  return cents;
+}
+
+function showPriorOutline(currency: string): boolean {
+  return priorExpense(currency) !== null;
 }
 
 function goPrev() {
@@ -155,8 +161,39 @@ const deleteMutation = useMutation({
   },
 });
 
-function maxMonth(group: CurrencyExpenseYear): number {
-  return Math.max(1, ...group.months.map((bucket) => bucket.expense_cents));
+function priorGroup(currency: string): CurrencyExpenseYear | undefined {
+  return priorYearQuery.data.value?.currencies.find((item) => item.currency === currency);
+}
+
+function priorMonthExpense(currency: string, month: string): number {
+  const key = `${previousYear.value}-${month.slice(5)}`;
+  return priorGroup(currency)?.months.find((bucket) => bucket.month === key)?.expense_cents ?? 0;
+}
+
+function columnPeak(group: CurrencyExpenseYear): number {
+  const prior = priorGroup(group.currency);
+  const priorMax = prior ? Math.max(0, ...prior.months.map((bucket) => bucket.expense_cents)) : 0;
+  return Math.max(
+    1,
+    ...group.months.map((bucket) => Math.max(bucket.expense_cents, bucket.income_cents)),
+    priorMax,
+  );
+}
+
+function monthlyAverage(group: CurrencyExpenseYear): number {
+  return Math.trunc(group.expense_cents / 12);
+}
+
+function peakMonth(group: CurrencyExpenseYear): CurrencyExpenseYear["months"][number] {
+  return group.months.reduce((best, bucket) => (bucket.expense_cents > best.expense_cents ? bucket : best));
+}
+
+function uncategorizedShare(group: CurrencyExpenseYear): string | null {
+  const row = group.expense_by_category.find((item) => item.category === "Uncategorized");
+  if (!row || group.expense_cents <= 0) {
+    return null;
+  }
+  return sharePercent(row.amount_cents, group.expense_cents);
 }
 
 function stackCategories(group: CurrencyExpenseYear): string[] {
@@ -266,16 +303,30 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
             class="absolute inset-0 rounded-sm"
             :class="isCurrentMonth(bucket.month) ? 'bg-black/[0.08]' : 'bg-black/[0.035]'"
           />
-          <div
-            class="relative z-10 flex w-full flex-col justify-end overflow-hidden rounded-sm"
-            :style="{ height: monthHeight(bucket.expense_cents, maxMonth(group)) }"
-          >
+          <div class="relative z-10 h-full w-full">
             <div
-              v-for="slice in slicesForMonth(group, bucket.expense_by_category)"
-              :key="slice.category"
-              v-show="slice.amount > 0"
-              :class="fillFor(slice.category, group)"
-              :style="{ height: sliceHeight(slice.amount, bucket.expense_cents) }"
+              class="absolute bottom-0 left-0 right-0 flex flex-col justify-end overflow-hidden rounded-sm"
+              :style="{ height: monthHeight(bucket.expense_cents, columnPeak(group)) }"
+            >
+              <div
+                v-for="slice in slicesForMonth(group, bucket.expense_by_category)"
+                :key="slice.category"
+                v-show="slice.amount > 0"
+                :class="fillFor(slice.category, group)"
+                :style="{ height: sliceHeight(slice.amount, bucket.expense_cents) }"
+              />
+            </div>
+            <div
+              v-if="bucket.income_cents > 0"
+              class="pointer-events-none absolute bottom-0 left-0 right-0 border border-black bg-transparent"
+              :style="{ height: monthHeight(bucket.income_cents, columnPeak(group)) }"
+              :data-testid="'year-month-income-' + bucket.month"
+            />
+            <div
+              v-if="showPriorOutline(group.currency)"
+              class="pointer-events-none absolute bottom-0 left-[12%] right-[12%] border border-dashed border-black bg-transparent"
+              :style="{ height: monthHeight(priorMonthExpense(group.currency, bucket.month), columnPeak(group)) }"
+              :data-testid="'year-month-prior-' + bucket.month"
             />
           </div>
         </button>
@@ -298,6 +349,25 @@ function slicesForMonth(group: CurrencyExpenseYear, cats: CategoryTotal[]): { ca
       </p>
       <p class="mt-2 text-4xl font-normal tracking-tight" data-testid="year-expense">
         {{ formatCents(group.expense_cents, group.currency) }}
+      </p>
+      <p
+        v-if="uncategorizedShare(group)"
+        class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45"
+        data-testid="year-uncategorized-share"
+      >
+        Uncategorized · {{ uncategorizedShare(group) }}
+      </p>
+      <p class="mt-2 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-income">
+        Income · {{ formatCents(group.income_cents, group.currency) }}
+      </p>
+      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-net">
+        Net · {{ formatCents(group.net_cents, group.currency) }}
+      </p>
+      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-avg">
+        Avg · {{ formatCents(monthlyAverage(group), group.currency) }}
+      </p>
+      <p class="mt-1 text-[11px] uppercase tracking-[0.18em] text-black/45" data-testid="year-peak">
+        Peak · {{ monthLabel(`${peakMonth(group).month}-01`) }} · {{ formatCents(peakMonth(group).expense_cents, group.currency) }}
       </p>
       <p
         v-if="priorExpense(group.currency) !== null"

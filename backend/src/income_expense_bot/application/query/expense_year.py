@@ -15,6 +15,8 @@ from income_expense_bot.domain.repository.ledger_entry_repository import Abstrac
 class MonthExpenseBucket:
     month: str
     expense_cents: int
+    income_cents: int
+    net_cents: int
     expense_by_category: tuple[CategoryTotal, ...]
 
 
@@ -22,6 +24,8 @@ class MonthExpenseBucket:
 class CurrencyExpenseYear:
     currency: str
     expense_cents: int
+    income_cents: int
+    net_cents: int
     expense_by_category: tuple[CategoryTotal, ...]
     months: tuple[MonthExpenseBucket, ...]
 
@@ -67,8 +71,9 @@ class ExpenseYearQueryService:
         month_cats: dict[str, dict[str, dict[str, int]]] = defaultdict(
             lambda: defaultdict(lambda: defaultdict(int))
         )
+        month_income: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
         for entry in rows:
-            if entry.type is not EntryType.EXPENSE:
+            if entry.type is EntryType.TRANSFER:
                 continue
             stamp = entry.occurred_at
             if stamp.tzinfo is None:
@@ -77,30 +82,40 @@ class ExpenseYearQueryService:
             if local.year != year:
                 continue
             month_key = f"{local.year:04d}-{local.month:02d}"
-            month_cats[entry.currency][month_key][entry.category] += entry.amount_cents
+            if entry.type is EntryType.EXPENSE:
+                month_cats[entry.currency][month_key][entry.category] += entry.amount_cents
+            elif entry.type is EntryType.INCOME:
+                month_income[entry.currency][month_key] += entry.amount_cents
         currencies: list[CurrencyExpenseYear] = []
-        for currency in sorted(month_cats):
+        for currency in sorted(set(month_cats) | set(month_income)):
             year_cats: dict[str, int] = defaultdict(int)
             months: list[MonthExpenseBucket] = []
+            year_income = 0
             for month_key in _month_keys(year):
                 cats = month_cats[currency][month_key]
                 for name, cents in cats.items():
                     year_cats[name] += cents
-                month_total = sum(cats.values())
+                expense_total = sum(cats.values())
+                income_total = month_income[currency][month_key]
+                year_income += income_total
                 months.append(
                     MonthExpenseBucket(
                         month=month_key,
-                        expense_cents=month_total,
+                        expense_cents=expense_total,
+                        income_cents=income_total,
+                        net_cents=income_total - expense_total,
                         expense_by_category=_totals(dict(cats)),
                     )
                 )
-            year_total = sum(year_cats.values())
-            if year_total == 0:
+            year_expense = sum(year_cats.values())
+            if year_expense == 0 and year_income == 0:
                 continue
             currencies.append(
                 CurrencyExpenseYear(
                     currency=currency,
-                    expense_cents=year_total,
+                    expense_cents=year_expense,
+                    income_cents=year_income,
+                    net_cents=year_income - year_expense,
                     expense_by_category=_totals(dict(year_cats)),
                     months=tuple(months),
                 )

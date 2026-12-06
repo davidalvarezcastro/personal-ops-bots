@@ -480,7 +480,73 @@ def test_expense_year_history(tmp_path: Path) -> None:
     assert by_month["2026-03"]["expense_cents"] == 100
     assert by_month["2026-04"]["expense_cents"] == 100
     assert by_month["2026-01"]["expense_cents"] == 0
+    assert by_month["2026-01"]["income_cents"] == 0
     assert bad.status_code == 400
+
+
+def test_expense_year_includes_income_and_net(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+
+        async def _seed() -> None:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            async with uow as unit:
+                await unit.entries.add(
+                    LedgerEntry.record_expense(
+                        money=Money(cents=1500),
+                        payee="Shop",
+                        category="Groceries",
+                        occurred_at=datetime(2026, 3, 10, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.entries.add(
+                    LedgerEntry.record_income(
+                        money=Money(cents=180000),
+                        payee="Job",
+                        category="Salary",
+                        occurred_at=datetime(2026, 6, 15, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.commit()
+
+        asyncio.run(_seed())
+        ok = client.get("/api/v1/expense-year", params={"year": "2026"})
+        bad = client.get("/api/v1/expense-year", params={"year": "26"})
+    assert ok.status_code == 200
+    eur = ok.json()["currencies"][0]
+    assert eur["expense_cents"] == 1500
+    assert eur["income_cents"] == 180000
+    assert eur["net_cents"] == 178500
+    assert bad.status_code == 400
+
+
+def test_expense_year_income_only(tmp_path: Path) -> None:
+    madrid = ZoneInfo("Europe/Madrid")
+    with _client(tmp_path) as client:
+
+        async def _seed() -> None:
+            uow = SqlAlchemyUnitOfWork(client.app.state.session_factory)
+            async with uow as unit:
+                await unit.entries.add(
+                    LedgerEntry.record_income(
+                        money=Money(cents=180000),
+                        payee="Job",
+                        category="Salary",
+                        occurred_at=datetime(2026, 6, 15, 12, tzinfo=madrid),
+                    )
+                )
+                await unit.commit()
+
+        asyncio.run(_seed())
+        ok = client.get("/api/v1/expense-year", params={"year": "2026"})
+    assert ok.status_code == 200
+    eur = ok.json()["currencies"][0]
+    assert eur["expense_cents"] == 0
+    assert eur["income_cents"] == 180000
+    assert eur["net_cents"] == 180000
+    by_month = {row["month"]: row for row in eur["months"]}
+    assert by_month["2026-06"]["income_cents"] == 180000
+    assert by_month["2026-06"]["expense_cents"] == 0
 
 
 def test_spa_html_does_not_shadow_api(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:

@@ -58,12 +58,16 @@ class OccupiedMonthsOut(BaseModel):
 class MonthExpenseOut(BaseModel):
     month: str
     expense_cents: int
+    income_cents: int
+    net_cents: int
     expense_by_category: list[BalanceCategoryOut]
 
 
 class CurrencyExpenseYearOut(BaseModel):
     currency: str
     expense_cents: int
+    income_cents: int
+    net_cents: int
     expense_by_category: list[BalanceCategoryOut]
     months: list[MonthExpenseOut]
 
@@ -140,6 +144,8 @@ def expense_year_to_out(result: ExpenseYearResult) -> ExpenseYearOut:
             CurrencyExpenseYearOut(
                 currency=group.currency,
                 expense_cents=group.expense_cents,
+                income_cents=group.income_cents,
+                net_cents=group.net_cents,
                 expense_by_category=[
                     BalanceCategoryOut(category=row.category, amount_cents=row.amount_cents)
                     for row in group.expense_by_category
@@ -148,6 +154,8 @@ def expense_year_to_out(result: ExpenseYearResult) -> ExpenseYearOut:
                     MonthExpenseOut(
                         month=bucket.month,
                         expense_cents=bucket.expense_cents,
+                        income_cents=bucket.income_cents,
+                        net_cents=bucket.net_cents,
                         expense_by_category=[
                             BalanceCategoryOut(category=row.category, amount_cents=row.amount_cents)
                             for row in bucket.expense_by_category

@@ -49,13 +49,39 @@ async def test_year_buckets_march_and_april() -> None:
     assert len(result.currencies) == 1
     eur = result.currencies[0]
     assert eur.expense_cents == 1700
+    assert eur.income_cents == 9999
+    assert eur.net_cents == 8299
     months = {bucket.month: bucket for bucket in eur.months}
     assert len(eur.months) == 12
     assert months["2026-03"].expense_cents == 1500
+    assert months["2026-03"].income_cents == 9999
+    assert months["2026-03"].net_cents == 8499
     assert {row.category for row in months["2026-03"].expense_by_category} == {"Groceries", "Transport"}
     assert months["2026-04"].expense_cents == 200
     assert months["2026-01"].expense_cents == 0
+    assert months["2026-01"].income_cents == 0
     assert months["2026-01"].expense_by_category == ()
+
+
+async def test_salary_only_year_keeps_currency() -> None:
+    repo = InMemoryLedgerEntryRepository()
+    await repo.add(
+        LedgerEntry.record_income(
+            money=Money(cents=180000),
+            payee="Job",
+            category="Salary",
+            occurred_at=datetime(2026, 6, 15, 12, tzinfo=madrid),
+        )
+    )
+    result = await ExpenseYearQueryService(repo).get(2026)
+    eur = result.currencies[0]
+    assert eur.expense_cents == 0
+    assert eur.income_cents == 180000
+    assert eur.net_cents == 180000
+    months = {bucket.month: bucket for bucket in eur.months}
+    assert months["2026-06"].income_cents == 180000
+    assert months["2026-06"].expense_cents == 0
+    assert months["2026-06"].net_cents == 180000
 
 
 async def test_empty_year_has_no_currencies() -> None:

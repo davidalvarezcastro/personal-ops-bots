@@ -22,17 +22,25 @@ vi.mock("./api", () => ({
 
 const emptyYear: ExpenseYear = { year: 2026, start: "2026-01-01", end: "2026-12-31", currencies: [] };
 
-function monthBuckets(overrides: Record<string, { cents: number; category: string }>): ExpenseYear["currencies"][0]["months"] {
+function monthBuckets(
+  overrides: Record<string, { cents: number; category: string; income?: number }>,
+  year = 2026,
+): ExpenseYear["currencies"][0]["months"] {
   return Array.from({ length: 12 }, (_, index) => {
-    const month = `2026-${String(index + 1).padStart(2, "0")}`;
+    const month = `${year}-${String(index + 1).padStart(2, "0")}`;
     const hit = overrides[month];
     if (!hit) {
-      return { month, expense_cents: 0, expense_by_category: [] };
+      return { month, expense_cents: 0, income_cents: 0, net_cents: 0, expense_by_category: [] };
     }
+    const income = hit.income ?? 0;
     return {
       month,
       expense_cents: hit.cents,
-      expense_by_category: [{ category: hit.category, amount_cents: hit.cents }],
+      income_cents: income,
+      net_cents: income - hit.cents,
+      expense_by_category: hit.cents
+        ? [{ category: hit.category, amount_cents: hit.cents }]
+        : [],
     };
   });
 }
@@ -82,11 +90,10 @@ function yearPayload(year: number, expenseCents: number, categories: { category:
       {
         currency: "EUR",
         expense_cents: expenseCents,
+        income_cents: 0,
+        net_cents: -expenseCents,
         expense_by_category: categories,
-        months: monthBuckets({}).map((bucket) => ({
-          ...bucket,
-          month: `${year}-${bucket.month.slice(5)}`,
-        })),
+        months: monthBuckets({}, year),
       },
     ],
   };
@@ -131,6 +138,8 @@ describe("YearPage", () => {
         {
           currency: "EUR",
           expense_cents: 1500,
+          income_cents: 0,
+          net_cents: -1500,
           expense_by_category: [
             { category: "Groceries", amount_cents: 1000 },
             { category: "Transport", amount_cents: 500 },
@@ -143,6 +152,8 @@ describe("YearPage", () => {
               return {
                 month: "2026-03",
                 expense_cents: 1500,
+                income_cents: 0,
+                net_cents: -1500,
                 expense_by_category: [
                   { category: "Groceries", amount_cents: 1000 },
                   { category: "Transport", amount_cents: 500 },
@@ -176,6 +187,8 @@ describe("YearPage", () => {
         {
           currency: "EUR",
           expense_cents: 1000,
+          income_cents: 0,
+          net_cents: -1000,
           expense_by_category: [
             { category: "Uncategorized", amount_cents: 700 },
             { category: "Transport", amount_cents: 300 },
@@ -187,6 +200,8 @@ describe("YearPage", () => {
             return {
               month: "2026-03",
               expense_cents: 1000,
+              income_cents: 0,
+              net_cents: -1000,
               expense_by_category: [
                 { category: "Uncategorized", amount_cents: 700 },
                 { category: "Transport", amount_cents: 300 },
@@ -214,6 +229,8 @@ describe("YearPage", () => {
         {
           currency: "EUR",
           expense_cents: 1000,
+          income_cents: 0,
+          net_cents: -1000,
           expense_by_category: [{ category: "Groceries", amount_cents: 1000 }],
           months: monthBuckets({ "2026-03": { cents: 1000, category: "Groceries" } }),
         },
@@ -270,6 +287,8 @@ describe("YearPage", () => {
         {
           currency: "EUR",
           expense_cents: 1000,
+          income_cents: 0,
+          net_cents: -1000,
           expense_by_category: [{ category: "Groceries", amount_cents: 1000 }],
           months: monthBuckets({ "2026-03": { cents: 1000, category: "Groceries" } }),
         },
@@ -299,6 +318,8 @@ describe("YearPage", () => {
         {
           currency: "EUR",
           expense_cents: 2000,
+          income_cents: 0,
+          net_cents: -2000,
           expense_by_category: [
             { category: "Groceries", amount_cents: 1500 },
             { category: "Transport", amount_cents: 500 },
@@ -360,5 +381,176 @@ describe("YearPage", () => {
     const wrapper = await mountYear();
     await flushPromises();
     expect(wrapper.find('[data-testid="year-prior"]').exists()).toBe(false);
+  });
+
+  it("outlines previous-year March expense", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-03", "2025-03"] });
+    vi.mocked(api.fetchExpenseYear).mockImplementation(async (year) => {
+      if (year === "2025") {
+        return {
+          year: 2025,
+          start: "2025-01-01",
+          end: "2025-12-31",
+          currencies: [
+            {
+              currency: "EUR",
+              expense_cents: 800,
+              income_cents: 0,
+              net_cents: -800,
+              expense_by_category: [{ category: "Groceries", amount_cents: 800 }],
+              months: monthBuckets({ "2025-03": { cents: 800, category: "Groceries" } }, 2025),
+            },
+          ],
+        };
+      }
+      return {
+        year: 2026,
+        start: "2026-01-01",
+        end: "2026-12-31",
+        currencies: [
+          {
+            currency: "EUR",
+            expense_cents: 400,
+            income_cents: 0,
+            net_cents: -400,
+            expense_by_category: [{ category: "Groceries", amount_cents: 400 }],
+            months: monthBuckets({ "2026-03": { cents: 400, category: "Groceries" } }),
+          },
+        ],
+      };
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-month-2026-03"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="year-month-prior-2026-03"]').exists()).toBe(true);
+  });
+
+  it("shows an income-only year instead of no data", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2026-06"] });
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 0,
+          income_cents: 180000,
+          net_cents: 180000,
+          expense_by_category: [],
+          months: monthBuckets({ "2026-06": { cents: 0, category: "Salary", income: 180000 } }),
+        },
+      ],
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="no-data"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="year-month-income-2026-06"]').exists()).toBe(true);
+  });
+
+  it("shows income and net under the year expense", async () => {
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 1500,
+          income_cents: 180000,
+          net_cents: 178500,
+          expense_by_category: [{ category: "Groceries", amount_cents: 1500 }],
+          months: monthBuckets({ "2026-03": { cents: 1500, category: "Groceries", income: 180000 } }),
+        },
+      ],
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-income"]').text()).toContain("1800,00 EUR");
+    expect(wrapper.get('[data-testid="year-net"]').text()).toContain("1785,00 EUR");
+  });
+
+  it("shows Uncategorized share of year expense", async () => {
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 1000,
+          income_cents: 0,
+          net_cents: -1000,
+          expense_by_category: [
+            { category: "Groceries", amount_cents: 750 },
+            { category: "Uncategorized", amount_cents: 250 },
+          ],
+          months: monthBuckets({ "2026-03": { cents: 1000, category: "Groceries" } }),
+        },
+      ],
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-uncategorized-share"]').text()).toContain("25%");
+  });
+
+  it("shows average 50 and March peak for 400 plus 200", async () => {
+    vi.mocked(api.fetchExpenseYear).mockResolvedValue({
+      year: 2026,
+      start: "2026-01-01",
+      end: "2026-12-31",
+      currencies: [
+        {
+          currency: "EUR",
+          expense_cents: 600,
+          income_cents: 0,
+          net_cents: -600,
+          expense_by_category: [{ category: "Groceries", amount_cents: 600 }],
+          months: monthBuckets({
+            "2026-03": { cents: 400, category: "Groceries" },
+            "2026-04": { cents: 200, category: "Groceries" },
+          }),
+        },
+      ],
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-avg"]').text()).toContain("0,50 EUR");
+    expect(wrapper.get('[data-testid="year-peak"]').text()).toContain("March");
+    expect(wrapper.get('[data-testid="year-peak"]').text()).toContain("4,00 EUR");
+  });
+
+  it("enables previous year when that year is income only", async () => {
+    vi.mocked(api.fetchEntryMonths).mockResolvedValue({ months: ["2025-06", "2026-03"] });
+    vi.mocked(api.fetchExpenseYear).mockImplementation(async (year) => {
+      if (year === "2025") {
+        return {
+          year: 2025,
+          start: "2025-01-01",
+          end: "2025-12-31",
+          currencies: [
+            {
+              currency: "EUR",
+              expense_cents: 0,
+              income_cents: 180000,
+              net_cents: 180000,
+              expense_by_category: [],
+              months: monthBuckets({ "2025-06": { cents: 0, category: "Salary", income: 180000 } }, 2025),
+            },
+          ],
+        };
+      }
+      return yearPayload(2026, 1500, [{ category: "Groceries", amount_cents: 1500 }]);
+    });
+    const wrapper = await mountYear();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="prev-year"]').classes()).toContain("cursor-pointer");
+    expect(wrapper.get('[data-testid="prev-year"]').attributes("disabled")).toBeUndefined();
+    expect(wrapper.find('[data-testid="year-month-prior-2026-03"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="year-prior"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="prev-year"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[data-testid="year-label"]').text()).toBe("2025");
+    expect(wrapper.get('[data-testid="year-income"]').text()).toContain("1800,00 EUR");
   });
 });
